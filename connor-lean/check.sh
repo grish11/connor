@@ -3,7 +3,7 @@
 #
 #   1. `lake build` succeeds with no warnings or errors.
 #   2. No proof shortcut or metaprogramming appears anywhere in the Lean sources.
-#   3. Each of the seven theorems of PLAN.md §4.3 and the five stretch theorems of task L5
+#   3. Each of the seven theorems of PLAN.md §4.3 and the seven stretch theorems of task L5
 #      exists, is an ordinary theorem, and depends only on the three standard axioms. The kernel
 #      re-checks each of our modules (`leanchecker`).
 #      The axiom report is written to proofs/axioms.txt, and only when everything passed.
@@ -18,9 +18,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -f proofs/axioms.txt  # a failed run must not leave an old passing report behind
 
-# The seven frozen theorems of PLAN.md §4.3, then the five stretch theorems of task L5.
+# The seven frozen theorems of PLAN.md §4.3, then the seven stretch theorems of task L5.
 THEOREMS="testsPreserved_sound ciIntact_sound confined_sound violations_nil_iff
 testsPreserved_trans ciIntact_trans preservedSnap_refl
+accept_sound accept_guarantee
 testsPreserved_complete ciIntact_complete confined_complete approved_mono gate_chain"
 COUNT=$(echo $THEOREMS | wc -w)
 ALLOWED="propext Classical.choice Quot.sound"
@@ -59,8 +60,8 @@ trap 'rm -f "$tmp"' EXIT
 fresh=""
 if [ "${1:-}" = "--fresh" ]; then fresh="--fresh"; fi
 # docs/Validating a Lean Proof.pdf p. 5 (there named lean4checker): "replays them through the
-# kernel". Without --fresh it replays only the declarations of the named module, so each of our
-# modules is named.
+# kernel". Without --fresh it replays only the declarations of the named module (same PDF p. 6;
+# toolchain LeanChecker.lean l. 136-141), so each of our modules is named.
 for mod in Connor.Model Connor.Rules Connor.Proofs Connor.Stretch; do
   lake env leanchecker $fresh "$mod" >&2 || fail "leanchecker rejected $mod"
 done
@@ -79,7 +80,7 @@ for thm in $THEOREMS; do
     done
   fi
 done
-# Anything in the output besides the seven reports (a warning, an eighth theorem) is unexpected.
+# Anything in the output besides the $COUNT reports (a warning, an extra theorem) is unexpected.
 lines=$(grep -cE "^'" "$tmp" || true)
 [ "$lines" -eq "$COUNT" ] || { cat "$tmp" >&2; fail "expected $COUNT axiom reports, found $lines"; }
 if grep -qE "sorryAx|warning|error" "$tmp"; then

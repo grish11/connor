@@ -5,6 +5,8 @@
 'testsPreserved_trans' depends on axioms: [propext, Classical.choice, Quot.sound]
 'ciIntact_trans' depends on axioms: [propext, Classical.choice, Quot.sound]
 'preservedSnap_refl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'accept_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'accept_guarantee' depends on axioms: [propext, Classical.choice, Quot.sound]
 'testsPreserved_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
 'ciIntact_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
 'confined_complete' depends on axioms: [propext, Classical.choice, Quot.sound]

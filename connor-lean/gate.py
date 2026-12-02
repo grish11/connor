@@ -1,6 +1,7 @@
 """Python wrapper around the `connor-gate` Lean executable (PLAN.md §3).
 
     check(change)                       -> {"accept": bool, "violations": [str]}
+    check_bytes(raw)                    -> same, for JSON text passed through unchanged
     check_paths(touched, paths, names)  -> same, for a write that has not happened yet
 
 The wrapper decides nothing. It passes the change to the binary and returns the binary's verdict.
@@ -40,9 +41,23 @@ def _well_formed(verdict: Any) -> bool:
 def check(change: dict) -> dict[str, Any]:
     """Run one `Change` through the gate."""
     try:
+        raw = json.dumps(change).encode("utf-8")
+    except Exception:
+        return _failure()
+    return check_bytes(raw)
+
+
+def check_bytes(raw: bytes) -> dict[str, Any]:
+    """Run the JSON text of one `Change` through the gate, unchanged.
+
+    Use this, not `check(json.loads(text))`, for text from anywhere else: `json.loads` "ignores
+    all but the last name-value pair for a given name" (docs/python/json.rst l. 689-698), so a
+    duplicate key would be dropped before the gate could reject it.
+    """
+    try:
         proc = subprocess.run(
             [str(GATE_BIN)],
-            input=json.dumps(change).encode("utf-8"),
+            input=raw,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             timeout=TIMEOUT_S,
@@ -80,4 +95,4 @@ def check_paths(
 if __name__ == "__main__":
     import sys
 
-    print(json.dumps(check(json.load(sys.stdin))))
+    print(json.dumps(check_bytes(sys.stdin.buffer.read())))

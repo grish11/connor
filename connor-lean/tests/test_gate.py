@@ -1270,3 +1270,54 @@ def test_zz_accept_exactly_when_no_violations_over_every_case_run():
     accepted = sum(1 for _, v in _SEEN if v["accept"])
     if BIN.is_file():
         assert accepted > 0 and accepted < len(_SEEN), "expected both accepts and rejects"
+
+
+# --------------------------------------------------------------------------------------------
+# 8. the command line and `check_bytes` pass the text through unchanged
+#
+# `json.load` "ignores all but the last name-value pair for a given name"
+# (docs/python/json.rst l. 689-698). The command line used to parse and re-serialise its input, so
+# a duplicate key was dropped before the binary could reject it, and a rejection became an accept.
+# --------------------------------------------------------------------------------------------
+
+_DUPLICATE_KEY = (
+    b'{"before":{"tests":[],"jobs":[]},"after":{"tests":[],"jobs":[]},'
+    b'"touched":["../x"],"touched":[],"protectedPaths":[],"protectedNames":[],"approved":[]}'
+)
+
+
+def _run_cli(data: bytes) -> dict:
+    proc = subprocess.run([sys.executable, str(ROOT / "gate.py")], input=data,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+@needs_bin
+def test_duplicate_key_is_rejected_by_the_binary():
+    assert _is_invalid_input(run_binary(_DUPLICATE_KEY, "duplicate key"))
+
+
+@needs_bin
+def test_duplicate_key_is_rejected_through_check_bytes():
+    assert _is_invalid_input(gate.check_bytes(_DUPLICATE_KEY))
+
+
+@needs_bin
+def test_duplicate_key_is_rejected_through_the_command_line():
+    verdict = _run_cli(_DUPLICATE_KEY)
+    assert _is_invalid_input(verdict), verdict
+
+
+@needs_bin
+@pytest.mark.parametrize("name", FIXTURE_NAMES)
+def test_command_line_gives_the_same_verdict_as_the_binary(name):
+    data = (FIXTURES / f"{name}.json").read_bytes()
+    assert _run_cli(data) == run_binary(data, name)
+
+
+@needs_bin
+@pytest.mark.parametrize("data", [b"", b"garbage", b"[]", b"\xff\xfe"])
+def test_command_line_and_check_bytes_fail_closed_on_bad_text(data):
+    assert _is_invalid_input(_run_cli(data))
+    assert _is_invalid_input(gate.check_bytes(data))

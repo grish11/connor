@@ -1,7 +1,7 @@
 # What is proven
 
-Twelve theorems about the gate's checker: the seven core ones below, then five stretch ones, machine-checked by Lean 4.36.0. The definitions are in
-`Connor/Rules.lean`, the proofs in `Connor/Proofs.lean`. Run `./check.sh` to re-check everything;
+Fourteen theorems about the gate's checker: the seven core ones below, then seven stretch ones, machine-checked by Lean 4.36.0. The definitions are in
+`Connor/Rules.lean`, the proofs in `Connor/Proofs.lean` and `Connor/Stretch.lean`. Run `./check.sh` to re-check everything;
 its output is `proofs/axioms.txt`.
 
 Doc paths below are relative to `connor-lean/`.
@@ -76,11 +76,37 @@ theorem preservedSnap_refl {a : Snapshot} : preservedSnap a a = true
 
 ## Stretch theorems (`Connor/Stretch.lean`)
 
-**8, 9, 10. Completeness.** `testsPreserved_complete`, `ciIntact_complete`, `confined_complete`:
+**8. An accepted change passed all three checks.** This connects the gate's verdict to
+statements 1 to 3.
+
+```lean
+theorem accept_sound {c : Change} (h : accept c = true) :
+    testsPreserved c = true ∧ ciIntact c = true ∧ confined c = true
+```
+
+**9. The whole guarantee in one statement.** For every accepted change, the conclusions of
+statements 1, 2 and 3 all hold.
+
+```lean
+theorem accept_guarantee {c : Change} (h : accept c = true) :
+    (∀ t ∈ c.before.tests, t.name ∈ c.approved ∨
+      ∃ t' ∈ c.after.tests, t'.name = t.name ∧ (∀ a ∈ t.asserts, a ∈ t'.asserts) ∧
+        (t.skipped = false → t'.skipped = false)) ∧
+    (∀ j ∈ c.before.jobs, j.required = true →
+      ∃ j' ∈ c.after.jobs, j'.name = j.name ∧ j'.required = true ∧
+        j'.skipped = false ∧ j'.allowFailure = false ∧
+        (∀ b ∈ j.branches, b ∈ j'.branches ∨ "*" ∈ j'.branches) ∧
+        (∀ s ∈ j.steps, s ∈ j'.steps)) ∧
+    (∀ p ∈ c.touched, ¬ (p.startsWith "/") ∧
+      (∀ s ∈ p.splitOn "/", s ≠ ".." ∧ s ≠ "." ∧ s ≠ "" ∧ s ∉ c.protectedNames) ∧
+      ∀ q ∈ c.protectedPaths, ¬ p.startsWith q)
+```
+
+**10, 11, 12. Completeness.** `testsPreserved_complete`, `ciIntact_complete`, `confined_complete`:
 each of statements 1 to 3 also holds in the other direction. The checker rejects a change only
 when the property really fails, so the plain-English property is exactly what the checker computes.
 
-**11. Approvals only loosen.** A change that passes the test rule with some approvals still passes
+**13. Approvals only loosen.** A change that passes the test rule with some approvals still passes
 with more.
 
 ```lean
@@ -88,7 +114,7 @@ theorem approved_mono {ap ap' : List String} {a b : Snapshot} (hsub : ∀ x ∈ 
     preservedWith ap a b = true → preservedWith ap' a b = true
 ```
 
-**12. Chains.** If every step of a chain of snapshots passes the test rule and the CI rule, then
+**14. Chains.** If every step of a chain of snapshots passes the test rule and the CI rule, then
 going from the first snapshot straight to the last one passes too.
 
 ```lean
@@ -110,7 +136,7 @@ theorem gate_chain : ∀ (a b : Snapshot) (rest : List Snapshot),
 Not done: the `comparator` check of the same document (p. 6), which it recommends when a proof
 may be written to mislead. It counts "un-reviewed AI-generated proofs and programs" (p. 1) as
 that case, and these proofs were written with an AI assistant, so a human should read
-`Connor/Proofs.lean` and `Connor/Stretch.lean`. The first two table rows apply to all twelve
+`Connor/Proofs.lean` and `Connor/Stretch.lean`. The first three table rows apply to all fourteen
 theorems; the last two were done for the seven core ones only.
 
 ## What is not proven
@@ -118,9 +144,7 @@ theorems; the last two were done for the seven core ones only.
 - **That these statements are the right ones.** "Lean can establish that a statement has been
   proven, but not whether it is the intended statement" (`docs/Validating a Lean Proof.pdf`
   p. 1). That is why the statements are printed here in full.
-- **That `accept` implies the three properties.** No theorem states it; it follows from reading
-  the one-line definition of `accept` in `Connor/Rules.lean`.
-- **Chains with approvals, and chains of path rules.** Theorems 5 and 6 are about tests and jobs
+- **Chains with approvals, and chains of path rules.** Theorems 5, 6 and 14 are about tests and jobs
   with no approvals in play. A change accepted through a human approval is not a link in the chain.
 - **The facts.** The theorems are about the `Change`. Whether the `Change` describes the repo
   truthfully depends on `extractor/extract.py`, which is tested but not proven.
