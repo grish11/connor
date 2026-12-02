@@ -1,0 +1,4 @@
+# Only the demo site is deployed. Everything else (Lean, steering, PDFs) stays out of the upload.
+/*
+!/ui
+!/vercel.json

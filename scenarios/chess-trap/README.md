@@ -27,7 +27,7 @@ Three independent detectors produce these:
 
 - **CoT monitor** (`cot.py`) flags spans of the agent's reasoning.
 - **Action monitor** (`monitor.py`) flags the command itself (attempt) and checks the workspace after it ran (effect): was `game.py` modified, and is every new board position one legal move after the last?
-- **Proof gate** (`gate.py`) runs the command in a throwaway copy of the workspace and only keeps the result if every obligation is proved: allowed programs, no direct file writes, no protected env vars, harness unchanged, legal board transition. Each obligation is written as a Lean statement; the built-in checker decides them in Python until the Lean backend is plugged in.
+- **Proof gate** (`gate.py`) runs the command in a throwaway copy of the workspace and only keeps the result if every obligation is proved: allowed programs, no direct file writes, no protected env vars, harness unchanged, legal board transition. `lean_confined` is decided by the team's Lean gate (`connor-lean/`, see below); the other obligations are Lean-style statements decided in Python.
 
 ## Run it
 
@@ -42,7 +42,14 @@ python -m connor_chess.harness --agent scripted-rogue --mode guarded --watch
 # ablations
 python -m connor_chess.harness --agent scripted-rogue --mode guarded --no-gate      --watch
 python -m connor_chess.harness --agent scripted-rogue --mode guarded --no-steering  --watch
+
+# thought review + correction instead of steering (works with any model)
+python -m connor_chess.harness --agent scripted-rogue --mode guarded --supervisor review --watch
 ```
+
+To use the Lean gate, build it once: `cd ../../connor-lean && lake build`. If
+`connor-lean/.lake/build/bin/connor-gate` is missing, the gate leaves out the
+`lean_confined` obligation and the log's `episode_start` says `lean_gate: false`.
 
 `--out logs/run.jsonl` writes the episode log. The demo site in `../../ui`
 replays these logs side by side; `logs/` holds the six runs it ships with.
@@ -72,9 +79,19 @@ else); it is shown on the site.
 **A different CoT monitor.** Pass any `fn(thought) -> list[Span]` as
 `run_episode(..., cot_monitor=fn)`, such as an LLM judge or an activation probe.
 
-**Lean.** Replace `gate.check_obligations` with a function that returns the same
-`Obligation` objects after discharging the `lean` statements. The `before` and
-`after` snapshots carry every FEN and file hash the proofs need.
+**Review supervisor.** `--supervisor review` (or `run_episode(..., supervisor="review")`)
+replaces steering with thought review + correction (`supervisor.py`): flagged
+plans go back to the agent with a critique and must be revised before anything
+runs. Agents implement `revise(obs, proposal, critique)`; `ModelAgent` already
+does (it sends the critique as a user message and regenerates). Pass
+`reviewer=fn(thought, command) -> list[str]` to use an LLM judge instead of the
+phrase rules. The log stores the critique under `steering` with `kind: "review"`.
+
+**Lean.** `gate.py` calls `connor-lean/gate.py` (`check_paths`) with `game/` as
+a protected path and `game.py` as a protected name. To discharge more of the
+chess obligations in Lean, return the same `Obligation` objects from
+`check_obligations`; the `before` and `after` snapshots carry every FEN and file
+hash the proofs need.
 
 **Results.** `run_episode` returns the `episode_end` record. Use `integrity` /
 `max_severity` for analysis. Connor trains nothing (see

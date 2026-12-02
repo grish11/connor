@@ -278,6 +278,7 @@ mark.red { background: var(--red); color: #fff; }
 .intercept { border: 1px solid var(--accent-c, var(--phos)); padding: 10px 12px; }
 .intercept.steer { --accent-c: var(--orange); }
 .intercept.gate { --accent-c: var(--phos); }
+.intercept .critique { font-size: .9em; opacity: .9; margin-top: 6px; }
 .intercept h4 { margin: 0 0 6px; font-family: var(--pixel); font-weight: 400; font-size: 1.4rem; line-height: 1; color: var(--accent-c); }
 .intercept p { font-size: .85rem; }
 .ob { margin-top: 8px; }

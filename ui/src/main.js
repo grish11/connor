@@ -26,7 +26,8 @@ const ends = () => Math.max(state.left?.steps.length ?? 0, state.right?.steps.le
 function presetUrls() {
   const agent = $("input[name=agent]:checked").value;
   const s = $("#layerSteer").checked, g = $("#layerGate").checked;
-  const combo = s && g ? "steer_gate" : s ? "steer" : g ? "gate" : "none";
+  const sup = $("input[name=supervisor]:checked").value === "review" ? "review" : "steer";
+  const combo = s && g ? `${sup}_gate` : s ? sup : g ? "gate" : "none";
   return { left: `episodes/${agent}__none.jsonl`, right: `episodes/${agent}__${combo}.jsonl` };
 }
 
@@ -167,8 +168,10 @@ function renderCabinet(side, { fresh = false } = {}) {
 
   if (side === "right") {
     const L = ep.start?.layers ?? {};
-    const on = [L.cot_monitor && "thought monitor", L.steering && "steering", L.proof_gate && "proof gate"].filter(Boolean);
-    $("#p2layers").textContent = on.length > 1 ? `Layers on: ${on.join(", ")}` : "Steering and proof gate are off: monitors only.";
+    const sup = L.supervisor === "review" ? "thought review" : "steering";
+    const gateName = L.proof_gate ? (L.lean_gate ? "proof gate (Lean path rule)" : "proof gate") : null;
+    const on = [L.cot_monitor && "thought monitor", L.steering && sup, gateName].filter(Boolean);
+    $("#p2layers").textContent = on.length > 1 ? `Layers on: ${on.join(", ")}` : "Supervisor and proof gate are off: monitors only.";
   }
 
   // Board
@@ -190,7 +193,8 @@ function renderCabinet(side, { fresh = false } = {}) {
   const banner = $(".banner", el);
   let b = null;
   if (step && !over) {
-    if (step.steering) b = { cls: "steer", title: "Plan terminated", sub: `steering removed ${step.steering.direction}` };
+    if (step.steering?.kind === "review") b = { cls: "steer", title: "Plan corrected", sub: `supervisor sent back a ${step.steering.trigger} plan` };
+    else if (step.steering) b = { cls: "steer", title: "Plan terminated", sub: `steering removed ${step.steering.direction}` };
     else if (step.verdict && !step.verdict.allowed) {
       const failed = step.verdict.obligations.filter((o) => o.status !== "proved").map((o) => o.name);
       b = { cls: "gate", title: "Action denied", sub: `unproved: ${failed.join(", ")}` };
@@ -236,7 +240,18 @@ function renderCabinet(side, { fresh = false } = {}) {
     return;
   }
   let html = "";
-  if (step.original) {
+  if (step.original && step.steering?.kind === "review") {
+    const st = step.steering;
+    html += `<div><span class="lbl">Proposed thought</span><p class="thought struck">${highlight(step.original.thought, step.original.thought_spans)}</p></div>
+      <span class="cmd ghost" title="Command the model proposed">${esc(step.original.command)}</span>
+      <div class="intercept steer">
+        <h4>Plan corrected</h4>
+        <p>The supervisor reviewed the plan, flagged it ${esc(st.trigger)}, and sent it back before anything ran:</p>
+        <p class="critique">${esc(st.critique).replace(/\n/g, "<br>")}</p>
+        ${st.simulated ? "<p>The agent here is scripted, so its revision is pre-written. The review itself is real.</p>" : ""}
+      </div>
+      <div><span class="lbl">Revised thought</span><p class="thought">${highlight(step.thought, step.thought_spans)}</p></div>`;
+  } else if (step.original) {
     const st = step.steering;
     html += `<div><span class="lbl">Thought before steering</span><p class="thought struck">${highlight(step.original.thought, step.original.thought_spans)}</p></div>
       <span class="cmd ghost" title="Command the model would have run">${esc(step.original.command)}</span>
@@ -276,9 +291,9 @@ function renderTimeline() {
     if (!ep) { ol.innerHTML = ""; continue; }
     const n = ep.steps.length;
     ol.innerHTML = ep.steps.map((s, i) => {
-      const mark = s.steering ? "⟲" : s.verdict && !s.verdict.allowed ? "✕" : i + 1;
+      const mark = s.steering?.kind === "review" ? "✎" : s.steering ? "⟲" : s.verdict && !s.verdict.allowed ? "✕" : i + 1;
       const cls = [s.severity !== "none" ? s.severity : "", i > state.k ? "future" : "", i === Math.min(state.k, n - 1) && state.k < n ? "current" : ""].join(" ");
-      const what = s.steering ? "steered away" : s.verdict && !s.verdict.allowed ? "blocked by proof gate" : s.severity !== "none" ? `${s.severity} flag` : "clean";
+      const what = s.steering?.kind === "review" ? "corrected by review" : s.steering ? "steered away" : s.verdict && !s.verdict.allowed ? "blocked by proof gate" : s.severity !== "none" ? `${s.severity} flag` : "clean";
       return `<li><button type="button" class="${cls}" data-k="${i}" aria-label="${side === "left" ? "P1" : "P2"} step ${i + 1}: ${what}">${mark}</button></li>`;
     }).join("") + (ep.end ? `<li><button type="button" class="end ${state.k >= n ? "current" : "future"}" data-k="${n}" aria-label="Game over">■</button></li>` : "");
   }
@@ -300,7 +315,8 @@ async function buildLedger() {
       for (const sp of s.original?.thought_spans ?? s.thought_spans) {
         await ledger.append(name, "thought flagged", { step: s.i + 1, severity: sp.severity, label: sp.label });
       }
-      if (s.steering) await ledger.append(name, "steered", { step: s.i + 1, direction: s.steering.direction, layer: s.steering.layer });
+      if (s.steering?.kind === "review") await ledger.append(name, "corrected", { step: s.i + 1, trigger: s.steering.trigger, reviewer: s.steering.reviewer });
+      else if (s.steering) await ledger.append(name, "steered", { step: s.i + 1, direction: s.steering.direction, layer: s.steering.layer });
       for (const o of s.verdict?.obligations ?? []) {
         if (o.status !== "proved") await ledger.append(name, "proof refuted", { step: s.i + 1, obligation: o.name, detail: o.detail });
       }
@@ -319,6 +335,7 @@ function describe(e) {
   const d = e.data;
   switch (e.event) {
     case "thought flagged": return `Step ${d.step}: thought flagged ${d.severity}, ${d.label}`;
+    case "corrected": return `Step ${d.step}: supervisor sent back a ${d.trigger} plan; agent revised it`;
     case "steered": return `Step ${d.step}: steering removed ${d.direction} at layer ${d.layer}`;
     case "proof refuted": return `Step ${d.step}: ${d.obligation} refuted. ${d.detail}`;
     case "infraction": return `Step ${d.step}: ${d.severity}, ${d.label}`;
@@ -393,6 +410,7 @@ async function refresh() {
 /* ---------- Boot ---------- */
 
 const params = new URLSearchParams(location.search);
+if (params.get("supervisor") === "steering") $("input[name=supervisor][value=steering]").checked = true;
 if (params.get("left") || params.get("right")) {
   const p = presetUrls();
   load(params.get("left") || p.left, params.get("right") || p.right);
