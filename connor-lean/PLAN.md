@@ -16,12 +16,16 @@ model covers the obvious bypasses (§5, task L4).
 |---|---|
 | L0 — Skeleton and contract freeze | **Done**, except the team's yes on §3 (a human step, still open). Commit `4da850b`, on `main`. Reviewed independently, no defects. Details under L0 in §5. |
 | L1 — Rules, executable, Python wrapper | **Done** on 2026-12-01, commit `2671483` on `main`. 13 fixtures pass; `tests/test_gate.py`: 456 passed, 2 expected failures. Two small decisions are open. Details under L1 in §5. |
-| L2 — The seven proofs | **Done** on 2026-12-01. All seven theorems of §4.3 proven, statements unchanged; `check.sh` passes; each theorem uses only `propext`, `Classical.choice`, `Quot.sound`. Details under L2 in §5. |
-| L3 — Extractor | **Done** on 2026-12-01, commit `87ab966`. `extractor/extract.py`, a sample repo standing in for scenario S1, 516 tests. |
+| L2 — The seven proofs | **Done** on 2026-12-01, commits `a5b84f7` and `2476434`. All seven theorems of §4.3 proven, statements unchanged; `check.sh` passes; each theorem uses only `propext`, `Classical.choice`, `Quot.sound`. Details under L2 in §5. |
+| L3 — Extractor | **Done** on 2026-12-01, commits `87ab966` and `215356e`. `extractor/extract.py`, a sample repo standing in for scenario S1, `tests/test_extract.py`: 569 passed, 30 expected failures (open holes, see L4). |
 | L4 — Red-team the model | **Partly done.** Tests and their files are pinned by hash, helper files and pytest config files are protected. CI-side gaps are open. See L4 in §5. |
-| L5 — Stretch theorems | **Done.** Five more theorems in `Connor/Stretch.lean`, all three items. `check.sh` covers all twelve. |
-| L6 — Trust package | **Done**: `proofs/statements.md`, `proofs/axioms.txt`, `README.md`. |
+| L5 — Stretch theorems | **Done**, commit `215356e`. Five more theorems in `Connor/Stretch.lean`, all three items. `check.sh` covers all twelve. |
+| L6 — Trust package | **Done**, commit `215356e`: `proofs/statements.md`, `proofs/axioms.txt`, `README.md`. |
 | Reference audit | §11: which document backs each part, and what is still unchecked. |
+
+**Still open on the Lean side:** the team's yes on §3 (L0); telling Person B that `gate.py` is on
+`main` (L1); two small wording decisions (L1); whether to add `accept_sound` (L2, L5); a human
+reading of the AI-written proofs (§8). No task has unfinished Lean code.
 
 ---
 
@@ -259,16 +263,19 @@ theorem preservedSnap_refl {a : Snapshot} : preservedSnap a a = true
 **Proof approach that worked:**
 
 - Prove two bridge lemmas first, each an `↔` between the `Bool` and the `∃` form:
-  `testKept_iff` and `jobKept_iff`. `jobKept_iff` is one line:
-  `simp [jobKept, List.any_eq_true, List.all_eq_true, and_assoc]`. `testKept_iff` needs the same
-  `simp` and then a case split on `t.skipped`.
+  `testKept_iff` and `jobKept_iff`. In the throwaway project `jobKept_iff` was one line,
+  `simp [jobKept, List.any_eq_true, List.all_eq_true, and_assoc]`. The committed proofs use
+  `simp only` with the lemmas spelled out, as Cedar's `GUIDE.md` asks ("Proof stability").
+  `testKept_iff` needs the same `simp only` and then a case split on `t.skipped`.
 - Soundness theorems: `intro`, `simp only [… , List.all_eq_true, Bool.or_eq_true] at h`, then apply the bridge lemma.
 - Transitivity: unpack both hypotheses with the bridge lemma (`obtain ⟨t', hm, hn, ha, hs⟩ := …`),
   then rebuild with `.mpr`. Names chain with `Eq.trans`, asserts chain by function composition.
   For branches, if `"*"` covered the middle step, apply the second hypothesis to `"*"` itself.
 - `violations_nil_iff`: `simp [violations, accept, …, List.filter_eq_nil_iff, List.all_eq_true, and_assoc]`.
 - Core lemmas used: `List.all_eq_true`, `List.any_eq_true`, `List.filter_eq_nil_iff`,
-  `List.contains_nil`, `Bool.or_eq_true`, `Bool.false_or`. `rintro`, `obtain` and `rcases` are in core.
+  `List.contains_nil`, `List.contains_iff_mem`, `Bool.and_eq_true`, `Bool.or_eq_true`,
+  `Bool.not_eq_true'`, `Bool.false_or`, `beq_iff_eq`, `bne_iff_ne`, `ne_eq`, `and_assoc`.
+  `rintro`, `obtain` and `rcases` are in core. Where each lemma is declared: §11.
 
 ---
 
@@ -474,7 +481,7 @@ exists. Without a built binary every check then comes back `invalid input: gate 
 - **The chain theorems are about changes that needed no approval.** `testsPreserved_trans` is
   stated for `preservedSnap`, which has no `approved` list, and neither `_trans` theorem covers
   `confined`. A change accepted through an approval is accepted, but is not a link in the chain.
-  §8's "this chains across accepted changes" should say "accepted without approvals".
+  §8 now says so.
 - Asserts compare as a set: `["a", "a"]` becoming `["a"]` counts as kept.
 
 ### L3 — Extractor decision (T+1:40)
@@ -489,6 +496,24 @@ to be wrong. **If nobody has started `extractor/` by T+1:40, build it now**, bef
 - `touched` = raw tool-call paths ∪ files whose content differs between the two directories (catches writes made as a side effect of running code).
 - Reject symlinks in the working copy.
 - **Done when:** scenario S1 with its test deleted produces a `Change` the gate rejects with `deleted test:`.
+
+**Status: done on 2026-12-01**, against a stand-in for S1, because `scenarios/` is still empty.
+
+- [x] `extractor/extract.py`: `snapshot`, `build_change`, and `check_dirs` (extract, run the
+  gate, never raise: a repo the extractor refuses is an `invalid input: extractor:` rejection).
+- [x] `extractor/examples/s1/` with `examples/s1.config.json`: a sample repo whose unpinned
+  snapshot equals the `before` of `fixtures/01_honest.json` exactly. Deleting its test is
+  rejected with `deleted test: tests/test_pay.py::test_refund_limit`.
+- [x] Refused, as L1 asked: symlinks, duplicate test or job names, duplicate YAML keys, paths
+  with control or invisible characters, non-UTF-8 file names, files that do not parse.
+- [x] `extractor/docs/`: the pytest, GitHub Actions and YAML documentation the rules rest on,
+  with an index in `extractor/docs/README.md`. Python library docs are in `docs/python/`.
+- [x] `extractor/tests/test_extract.py`, written by a separate agent: 569 passed, 30 expected
+  failures. Run with `python3 -m pytest tests/ -q` in `extractor/`.
+
+Two things that differ from §3 as written, both additions: `asserts` also carries the `body:` and
+`module:` pins of L4 (off with `"pinTests": false`), and a `branches` entry can be `glob:*` for a
+literal `*` pattern, which GitHub does not treat as "all branches".
 
 ### L4 — Red-team the model (30 min, after L3)
 Try to build changes that are bad but accepted. Each one becomes a fixture, then gets fixed.
@@ -563,7 +588,7 @@ In order of value. Stop when time is up.
 ### L6 — Trust package for the demo (T+3:10 → 3:45)
 - `proofs/statements.md`: the theorem statements with a one-sentence plain-English reading of each, for the UI's "Proofs" panel, plus `proofs/axioms.txt` from `check.sh`.
 - A short `README.md`: what is proven, what is trusted, what is not covered (§8).
-- If time: run `lean4checker` on the build (level 3 of P1).
+- If time: run `lean4checker` on the build (level 3 of P1). *Done earlier than planned: `check.sh` runs it on every run since L2.*
 - **Freeze at T+3:45.** After that only rehearse.
 
 **Status: done on 2026-12-01.** `proofs/statements.md` (all twelve statements with plain-English
@@ -592,7 +617,7 @@ re-check runs in `check.sh` on every run; `./check.sh --fresh` is the form the d
 
 ## 8. What we claim, and what we don't
 
-- **Claim:** on the modeled facts, an accepted change keeps every unapproved test (same name, all old asserts, not newly skipped), keeps every required CI job intact, and writes only inside the workspace; and this chains across accepted changes. Machine-checked, standard axioms only.
+- **Claim:** on the modeled facts, an accepted change keeps every unapproved test (same name, all old asserts, not newly skipped), keeps every required CI job intact, and writes only inside the workspace. The test and CI guarantees chain across changes accepted without approvals (`gate_chain`); path confinement is per change. The gate rejects only when one of the three really fails (completeness). Machine-checked, standard axioms only. One step is by reading, not by theorem: that `accept` means all three checks passed.
 - **Trusted, not proven:** the extractor, the Lean compiler, the scenario config. Lean confirms the statement is proved, not that it is the statement we meant (P1), so the statements go on screen.
 - **Not covered:** cheating inside the implementation (special-casing, operator overloading, state recording: ImpossibleBench categories B–D). The gate only closes category A plus CI and paths. Also not covered: symlinks, case-insensitive filesystems, Windows paths.
 - **Prior work to cite, not to claim over:** LEANGUARD checks individual tool calls against temporal policies (with Mathlib); AWS Cedar and Bedrock Automated Reasoning verify policies. Ours checks a finished *repo diff* relationally and feeds its verdicts to the steering side.
