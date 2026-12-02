@@ -1,0 +1,32 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Lean / Lake
+.lake/
+lean/.lake/
+lean/build/
+
+# Model artifacts and activations
+*.pt
+*.safetensors
+*.npy
+*.npz
+.cache/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json
