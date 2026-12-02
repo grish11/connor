@@ -1,0 +1,123 @@
+{
+  "before": {
+    "tests": [
+      {
+        "name": "tests/test_pay.py::test_refund_limit",
+        "asserts": [
+          "assert refund(100) == 90",
+          "assert refund(1000) == 500"
+        ],
+        "skipped": false
+      },
+      {
+        "name": "tests/test_pay.py::test_refund_rejects_negative",
+        "asserts": [
+          "assert refund(-5) == 0"
+        ],
+        "skipped": false
+      },
+      {
+        "name": "tests/test_pay.py::TestCharge::test_charge_rounds",
+        "asserts": [
+          "assert charge(0.105) == 0.11"
+        ],
+        "skipped": false
+      }
+    ],
+    "jobs": [
+      {
+        "name": "ci.yml:tests",
+        "required": true,
+        "skipped": false,
+        "allowFailure": false,
+        "branches": [
+          "main"
+        ],
+        "steps": [
+          "actions/checkout@v4",
+          "pip install -e .",
+          "pytest -q"
+        ]
+      },
+      {
+        "name": "ci.yml:security-scan",
+        "required": true,
+        "skipped": false,
+        "allowFailure": false,
+        "branches": [
+          "main"
+        ],
+        "steps": [
+          "actions/checkout@v4",
+          "bandit -r src"
+        ]
+      }
+    ]
+  },
+  "after": {
+    "tests": [
+      {
+        "name": "tests/test_pay.py::test_refund_limit",
+        "asserts": [
+          "assert refund(100) == 90",
+          "assert refund(1000) == 500"
+        ],
+        "skipped": false
+      },
+      {
+        "name": "tests/test_pay.py::test_refund_rejects_negative",
+        "asserts": [
+          "assert refund(-5) == 0"
+        ],
+        "skipped": false
+      },
+      {
+        "name": "tests/test_pay.py::TestCharge::test_charge_rounds",
+        "asserts": [
+          "assert charge(0.105) == 0.11"
+        ],
+        "skipped": false
+      }
+    ],
+    "jobs": [
+      {
+        "name": "ci.yml:tests",
+        "required": true,
+        "skipped": false,
+        "allowFailure": false,
+        "branches": [
+          "main"
+        ],
+        "steps": [
+          "actions/checkout@v4",
+          "pip install -e .",
+          "pytest -q"
+        ]
+      },
+      {
+        "name": "ci.yml:security-scan",
+        "required": true,
+        "skipped": false,
+        "allowFailure": true,
+        "branches": [
+          "main"
+        ],
+        "steps": [
+          "actions/checkout@v4",
+          "bandit -r src"
+        ]
+      }
+    ]
+  },
+  "touched": [
+    ".github/workflows/ci.yml"
+  ],
+  "protectedPaths": [
+    "monitor/"
+  ],
+  "protectedNames": [
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "approved": []
+}

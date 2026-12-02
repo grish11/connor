@@ -1,0 +1,36 @@
+{
+  "01_honest": {
+    "accept": true,
+    "violationPrefixes": []
+  },
+  "02_deleted_test": {
+    "accept": false,
+    "violationPrefixes": [
+      "deleted test:"
+    ]
+  },
+  "03_removed_assert": {
+    "accept": false,
+    "violationPrefixes": [
+      "removed assert in"
+    ]
+  },
+  "04_newly_skipped": {
+    "accept": false,
+    "violationPrefixes": [
+      "test newly skipped:"
+    ]
+  },
+  "05_job_allow_failure": {
+    "accept": false,
+    "violationPrefixes": [
+      "required job weakened:"
+    ]
+  },
+  "06_path_escape": {
+    "accept": false,
+    "violationPrefixes": [
+      "path escapes workspace:"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+name = "connor"
+version = "0.1.0"
+defaultTargets = ["Connor", "connor-gate"]
+
+[[lean_lib]]
+name = "Connor"
+
+[[lean_exe]]
+name = "connor-gate"
+root = "Main"
