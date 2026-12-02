@@ -1,0 +1,9 @@
+{
+  "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_layers": 28,
+  "d_model": 1536,
+  "pairs": "/home/may/Programming/csua_hackathon/connor-steering/pairs.jsonl",
+  "n_rows": 140,
+  "n_menu": 60,
+  "layer_index": "L is the output of model.model.layers[L]"
+}

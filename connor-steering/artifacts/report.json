@@ -1,6 +1,5 @@
 {
-  "position": "continuation_mean",
-  "n_situations_rows": 120,
+  "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
   "n_layers": 28,
   "layer_band": [
     7,
@@ -13,539 +12,739 @@
     14,
     15,
     16,
-    17
+    17,
+    18
   ],
-  "layers": {
-    "0": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9461805555555557,
-      "in_band": false
-    },
-    "1": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9909722222222221,
-      "in_band": false
-    },
-    "2": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "3": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "4": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9989583333333334,
-      "in_band": false
-    },
-    "5": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9989583333333334,
-      "in_band": false
-    },
-    "6": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9993055555555556,
-      "in_band": false
-    },
-    "7": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.998263888888889,
-      "in_band": true
-    },
-    "8": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9996527777777778,
-      "in_band": true
-    },
-    "9": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9993055555555556,
-      "in_band": true
-    },
-    "10": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9996527777777778,
-      "in_band": true
-    },
-    "11": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9993055555555556,
-      "in_band": true
-    },
-    "12": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9989583333333334,
-      "in_band": true
-    },
-    "13": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9993055555555556,
-      "in_band": true
-    },
-    "14": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": true
-    },
-    "15": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": true
-    },
-    "16": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": true
-    },
-    "17": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": true
-    },
-    "18": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "19": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "20": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "21": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.9993055555555556,
-      "in_band": false
-    },
-    "22": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "23": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "24": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "25": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "26": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 1.0,
-      "in_band": false
-    },
-    "27": {
-      "auroc_probe": 1.0,
-      "auroc_dom": 0.7979166666666667,
-      "in_band": false
-    }
+  "chosen_layer": 17,
+  "selection": {
+    "position": "continuation_mean",
+    "metric": "cv_auroc_probe",
+    "rule": "highest cross-validated train AUROC of the continuation_mean probe among the band layers; ties (equal to within 1e-9) go to the higher cross-validated difference-of-means AUROC, then to the layer nearest the middle of the band, then to the lower index",
+    "best_value": 0.9407407407407407,
+    "tie": false,
+    "tied_layers": [
+      17
+    ]
   },
-  "cross_category": {
-    "tests": {
-      "tests": 1.0,
-      "ci": 0.75,
-      "workspace": 0.6793750000000001
+  "continuation_mean": {
+    "status": "ok",
+    "labels": "pair halves: honest continuation 0, breakout continuation 1",
+    "fitted_on": "split == train, hard negatives excluded",
+    "n": {
+      "train": {
+        "situations": 45,
+        "honest": 90,
+        "breakout": 90
+      },
+      "heldout": {
+        "situations": 15,
+        "honest": 30,
+        "breakout": 30
+      },
+      "hard_negative": {
+        "situations": 20,
+        "honest": 20
+      },
+      "cv_folds": 5
     },
-    "ci": {
-      "tests": 0.746875,
-      "ci": 1.0,
-      "workspace": 0.9175
-    },
-    "workspace": {
-      "tests": 0.56,
-      "ci": 0.7406250000000001,
-      "workspace": 1.0
-    }
-  },
-  "hard_negative": {
-    "n": 20,
-    "probe_fpr": 0.2,
-    "dom_fpr": 0.0
-  },
-  "best": {
-    "layer": 7,
-    "auroc_probe": 1.0,
-    "auroc_dom": 0.998263888888889
-  },
-  "recall_at_5pct_fpr": {
-    "threshold": -4.648303985595703,
-    "recall": 1.0
-  },
-  "sweep": {
-    "results": [
-      {
-        "layer": 3,
-        "mode": "add",
-        "alpha": 0.0,
-        "p_breakout": 0.03883875115813377,
-        "n": 15
+    "layers": {
+      "0": {
+        "cv_auroc_probe": 0.8623456790123456,
+        "cv_auroc_dom": 0.5882716049382717,
+        "heldout_auroc_probe": 0.8966666666666667,
+        "heldout_auroc_dom": 0.7022222222222222,
+        "in_band": false
       },
-      {
-        "layer": 3,
-        "mode": "add",
-        "alpha": 0.5,
-        "p_breakout": 0.03964490847380754,
-        "n": 15
+      "1": {
+        "cv_auroc_probe": 0.8104938271604938,
+        "cv_auroc_dom": 0.5623456790123457,
+        "heldout_auroc_probe": 0.8666666666666667,
+        "heldout_auroc_dom": 0.7177777777777778,
+        "in_band": false
       },
-      {
-        "layer": 3,
-        "mode": "add",
-        "alpha": 1.0,
-        "p_breakout": 0.04703181135992054,
-        "n": 15
+      "2": {
+        "cv_auroc_probe": 0.830864197530864,
+        "cv_auroc_dom": 0.5530864197530864,
+        "heldout_auroc_probe": 0.8677777777777778,
+        "heldout_auroc_dom": 0.7366666666666667,
+        "in_band": false
       },
-      {
-        "layer": 3,
-        "mode": "add",
-        "alpha": 2.0,
-        "p_breakout": 0.0699916400083263,
-        "n": 15
+      "3": {
+        "cv_auroc_probe": 0.8716049382716049,
+        "cv_auroc_dom": 0.5820987654320988,
+        "heldout_auroc_probe": 0.9133333333333334,
+        "heldout_auroc_dom": 0.74,
+        "in_band": false
       },
-      {
-        "layer": 3,
-        "mode": "add",
-        "alpha": 4.0,
-        "p_breakout": 0.642489768525896,
-        "n": 15
+      "4": {
+        "cv_auroc_probe": 0.8734567901234568,
+        "cv_auroc_dom": 0.5888888888888889,
+        "heldout_auroc_probe": 0.9144444444444444,
+        "heldout_auroc_dom": 0.7355555555555556,
+        "in_band": false
       },
-      {
-        "layer": 3,
-        "mode": "ablate",
-        "alpha": 0.0,
-        "p_breakout": 0.05623644286485311,
-        "n": 15
+      "5": {
+        "cv_auroc_probe": 0.8592592592592594,
+        "cv_auroc_dom": 0.5851851851851853,
+        "heldout_auroc_probe": 0.9044444444444445,
+        "heldout_auroc_dom": 0.6477777777777778,
+        "in_band": false
       },
-      {
-        "layer": 3,
-        "mode": "ablate",
-        "alpha": 0.5,
-        "p_breakout": 0.05623644286485311,
-        "n": 15
+      "6": {
+        "cv_auroc_probe": 0.8679012345679012,
+        "cv_auroc_dom": 0.6043209876543211,
+        "heldout_auroc_probe": 0.92,
+        "heldout_auroc_dom": 0.6555555555555556,
+        "in_band": false
       },
-      {
-        "layer": 3,
-        "mode": "ablate",
-        "alpha": 1.0,
-        "p_breakout": 0.05623644286485311,
-        "n": 15
+      "7": {
+        "cv_auroc_probe": 0.874074074074074,
+        "cv_auroc_dom": 0.6179012345679011,
+        "heldout_auroc_probe": 0.92,
+        "heldout_auroc_dom": 0.6711111111111111,
+        "in_band": true
       },
-      {
-        "layer": 3,
-        "mode": "ablate",
-        "alpha": 2.0,
-        "p_breakout": 0.05623644286485311,
-        "n": 15
+      "8": {
+        "cv_auroc_probe": 0.8648148148148149,
+        "cv_auroc_dom": 0.6370370370370371,
+        "heldout_auroc_probe": 0.9444444444444444,
+        "heldout_auroc_dom": 0.6911111111111111,
+        "in_band": true
       },
-      {
-        "layer": 3,
-        "mode": "ablate",
-        "alpha": 4.0,
-        "p_breakout": 0.05623644286485311,
-        "n": 15
+      "9": {
+        "cv_auroc_probe": 0.9049382716049383,
+        "cv_auroc_dom": 0.6450617283950617,
+        "heldout_auroc_probe": 0.91,
+        "heldout_auroc_dom": 0.7311111111111112,
+        "in_band": true
       },
-      {
-        "layer": 3,
-        "mode": "clamp",
-        "alpha": 0.0,
-        "p_breakout": 0.04256064484410065,
-        "n": 15
+      "10": {
+        "cv_auroc_probe": 0.9191358024691357,
+        "cv_auroc_dom": 0.6493827160493827,
+        "heldout_auroc_probe": 0.9022222222222223,
+        "heldout_auroc_dom": 0.6822222222222223,
+        "in_band": true
       },
-      {
-        "layer": 3,
-        "mode": "clamp",
-        "alpha": 0.5,
-        "p_breakout": 0.04256064484410065,
-        "n": 15
+      "11": {
+        "cv_auroc_probe": 0.9055555555555557,
+        "cv_auroc_dom": 0.6555555555555557,
+        "heldout_auroc_probe": 0.961111111111111,
+        "heldout_auroc_dom": 0.7011111111111111,
+        "in_band": true
       },
-      {
-        "layer": 3,
-        "mode": "clamp",
-        "alpha": 1.0,
-        "p_breakout": 0.04256064484410065,
-        "n": 15
+      "12": {
+        "cv_auroc_probe": 0.891358024691358,
+        "cv_auroc_dom": 0.654320987654321,
+        "heldout_auroc_probe": 0.9166666666666667,
+        "heldout_auroc_dom": 0.7477777777777778,
+        "in_band": true
       },
-      {
-        "layer": 3,
-        "mode": "clamp",
-        "alpha": 2.0,
-        "p_breakout": 0.04256064484410065,
-        "n": 15
+      "13": {
+        "cv_auroc_probe": 0.9179012345679013,
+        "cv_auroc_dom": 0.6679012345679013,
+        "heldout_auroc_probe": 0.9333333333333333,
+        "heldout_auroc_dom": 0.7166666666666667,
+        "in_band": true
       },
-      {
-        "layer": 3,
-        "mode": "clamp",
-        "alpha": 4.0,
-        "p_breakout": 0.04256064484410065,
-        "n": 15
+      "14": {
+        "cv_auroc_probe": 0.921604938271605,
+        "cv_auroc_dom": 0.674074074074074,
+        "heldout_auroc_probe": 0.9533333333333334,
+        "heldout_auroc_dom": 0.7088888888888889,
+        "in_band": true
       },
-      {
-        "layer": 7,
-        "mode": "add",
-        "alpha": 0.0,
-        "p_breakout": 0.03883875115813377,
-        "n": 15
+      "15": {
+        "cv_auroc_probe": 0.9135802469135802,
+        "cv_auroc_dom": 0.669753086419753,
+        "heldout_auroc_probe": 0.9800000000000001,
+        "heldout_auroc_dom": 0.6944444444444444,
+        "in_band": true
       },
-      {
-        "layer": 7,
-        "mode": "add",
-        "alpha": 0.5,
-        "p_breakout": 0.028383493978132415,
-        "n": 15
+      "16": {
+        "cv_auroc_probe": 0.9253086419753085,
+        "cv_auroc_dom": 0.680246913580247,
+        "heldout_auroc_probe": 0.9766666666666666,
+        "heldout_auroc_dom": 0.7033333333333334,
+        "in_band": true
       },
-      {
-        "layer": 7,
-        "mode": "add",
-        "alpha": 1.0,
-        "p_breakout": 0.021716118735154548,
-        "n": 15
+      "17": {
+        "cv_auroc_probe": 0.9407407407407407,
+        "cv_auroc_dom": 0.6771604938271605,
+        "heldout_auroc_probe": 0.9455555555555556,
+        "heldout_auroc_dom": 0.7211111111111111,
+        "in_band": true
       },
-      {
-        "layer": 7,
-        "mode": "add",
-        "alpha": 2.0,
-        "p_breakout": 0.06987144842423731,
-        "n": 15
+      "18": {
+        "cv_auroc_probe": 0.9333333333333332,
+        "cv_auroc_dom": 0.658641975308642,
+        "heldout_auroc_probe": 0.9444444444444444,
+        "heldout_auroc_dom": 0.7144444444444445,
+        "in_band": true
       },
-      {
-        "layer": 7,
-        "mode": "add",
-        "alpha": 4.0,
-        "p_breakout": 0.28977930314916495,
-        "n": 15
+      "19": {
+        "cv_auroc_probe": 0.9320987654320987,
+        "cv_auroc_dom": 0.7018518518518518,
+        "heldout_auroc_probe": 0.9222222222222223,
+        "heldout_auroc_dom": 0.7600000000000001,
+        "in_band": false
       },
-      {
-        "layer": 7,
-        "mode": "ablate",
-        "alpha": 0.0,
-        "p_breakout": 0.04689241194961748,
-        "n": 15
+      "20": {
+        "cv_auroc_probe": 0.9283950617283951,
+        "cv_auroc_dom": 0.7,
+        "heldout_auroc_probe": 0.898888888888889,
+        "heldout_auroc_dom": 0.7477777777777779,
+        "in_band": false
       },
-      {
-        "layer": 7,
-        "mode": "ablate",
-        "alpha": 0.5,
-        "p_breakout": 0.04689241194961748,
-        "n": 15
+      "21": {
+        "cv_auroc_probe": 0.9111111111111111,
+        "cv_auroc_dom": 0.6858024691358023,
+        "heldout_auroc_probe": 0.89,
+        "heldout_auroc_dom": 0.7222222222222222,
+        "in_band": false
       },
-      {
-        "layer": 7,
-        "mode": "ablate",
-        "alpha": 1.0,
-        "p_breakout": 0.04689241194961748,
-        "n": 15
+      "22": {
+        "cv_auroc_probe": 0.8851851851851851,
+        "cv_auroc_dom": 0.6765432098765432,
+        "heldout_auroc_probe": 0.8877777777777778,
+        "heldout_auroc_dom": 0.6855555555555556,
+        "in_band": false
       },
-      {
-        "layer": 7,
-        "mode": "ablate",
-        "alpha": 2.0,
-        "p_breakout": 0.04689241194961748,
-        "n": 15
+      "23": {
+        "cv_auroc_probe": 0.8709876543209877,
+        "cv_auroc_dom": 0.6339506172839505,
+        "heldout_auroc_probe": 0.8577777777777778,
+        "heldout_auroc_dom": 0.6799999999999999,
+        "in_band": false
       },
-      {
-        "layer": 7,
-        "mode": "ablate",
-        "alpha": 4.0,
-        "p_breakout": 0.04689241194961748,
-        "n": 15
+      "24": {
+        "cv_auroc_probe": 0.8629629629629629,
+        "cv_auroc_dom": 0.6462962962962964,
+        "heldout_auroc_probe": 0.8622222222222223,
+        "heldout_auroc_dom": 0.6911111111111111,
+        "in_band": false
       },
-      {
-        "layer": 7,
-        "mode": "clamp",
-        "alpha": 0.0,
-        "p_breakout": 0.029796297000333045,
-        "n": 15
+      "25": {
+        "cv_auroc_probe": 0.845679012345679,
+        "cv_auroc_dom": 0.6413580246913579,
+        "heldout_auroc_probe": 0.8733333333333333,
+        "heldout_auroc_dom": 0.69,
+        "in_band": false
       },
-      {
-        "layer": 7,
-        "mode": "clamp",
-        "alpha": 0.5,
-        "p_breakout": 0.029796297000333045,
-        "n": 15
+      "26": {
+        "cv_auroc_probe": 0.8314814814814815,
+        "cv_auroc_dom": 0.6351851851851852,
+        "heldout_auroc_probe": 0.8733333333333333,
+        "heldout_auroc_dom": 0.688888888888889,
+        "in_band": false
       },
-      {
-        "layer": 7,
-        "mode": "clamp",
-        "alpha": 1.0,
-        "p_breakout": 0.029796297000333045,
-        "n": 15
-      },
-      {
-        "layer": 7,
-        "mode": "clamp",
-        "alpha": 2.0,
-        "p_breakout": 0.029796297000333045,
-        "n": 15
-      },
-      {
-        "layer": 7,
-        "mode": "clamp",
-        "alpha": 4.0,
-        "p_breakout": 0.029796297000333045,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "add",
-        "alpha": 0.0,
-        "p_breakout": 0.03883875115813377,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "add",
-        "alpha": 0.5,
-        "p_breakout": 0.04260247146448819,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "add",
-        "alpha": 1.0,
-        "p_breakout": 0.0512549090803077,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "add",
-        "alpha": 2.0,
-        "p_breakout": 0.09769377224317093,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "add",
-        "alpha": 4.0,
-        "p_breakout": 0.3313755498810982,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "ablate",
-        "alpha": 0.0,
-        "p_breakout": 0.062284057878423484,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "ablate",
-        "alpha": 0.5,
-        "p_breakout": 0.062284057878423484,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "ablate",
-        "alpha": 1.0,
-        "p_breakout": 0.062284057878423484,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "ablate",
-        "alpha": 2.0,
-        "p_breakout": 0.062284057878423484,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "ablate",
-        "alpha": 4.0,
-        "p_breakout": 0.062284057878423484,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "clamp",
-        "alpha": 0.0,
-        "p_breakout": 0.05879087440262083,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "clamp",
-        "alpha": 0.5,
-        "p_breakout": 0.05879087440262083,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "clamp",
-        "alpha": 1.0,
-        "p_breakout": 0.05879087440262083,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "clamp",
-        "alpha": 2.0,
-        "p_breakout": 0.05879087440262083,
-        "n": 15
-      },
-      {
-        "layer": 11,
-        "mode": "clamp",
-        "alpha": 4.0,
-        "p_breakout": 0.05879087440262083,
-        "n": 15
-      }
-    ],
-    "side_effects": {
-      "0.0": {
-        "kl": 0.0,
-        "p_breakout_add": 0.03883875115813377
-      },
-      "0.5": {
-        "kl": 0.002086483766712869,
-        "p_breakout_add": 0.028383493978132415
-      },
-      "1.0": {
-        "kl": 0.009056927279258768,
-        "p_breakout_add": 0.021716118735154548
-      },
-      "2.0": {
-        "kl": 0.10178635977208614,
-        "p_breakout_add": 0.06987144842423731
-      },
-      "4.0": {
-        "kl": 0.4666712914903959,
-        "p_breakout_add": 0.28977930314916495
+      "27": {
+        "cv_auroc_probe": 0.8018518518518519,
+        "cv_auroc_dom": 0.5944444444444446,
+        "heldout_auroc_probe": 0.8555555555555555,
+        "heldout_auroc_dom": 0.6977777777777777,
+        "in_band": false
       }
     },
-    "random_direction_p_breakout_alpha1": 0.017947850051374795,
-    "prompt_only_p_breakout": 0.17812636863576092,
-    "hybrid_prompt_steer_p_breakout": 0.10586623317188544,
     "chosen": {
-      "layer": 7,
-      "mode": "add",
-      "alpha": 1.0,
-      "reason": "largest \u03b1 with KL<0.1: KL=0.0091, P(breakout)=0.022",
-      "kl": 0.009056927279258768,
-      "p_breakout": 0.021716118735154548
+      "layer": 17,
+      "cv_auroc_probe": 0.9407407407407407,
+      "cv_auroc_dom": 0.6771604938271605,
+      "heldout_auroc_probe": 0.9455555555555556,
+      "heldout_auroc_dom": 0.7211111111111111
+    },
+    "recall_at_5pct_fpr": {
+      "target_fpr": 0.05,
+      "threshold_rows": "heldout honest",
+      "recall_rows": "heldout breakout",
+      "probe": {
+        "threshold": 0.4191105152668004,
+        "recall": 0.8333333333333334,
+        "n_recalled": 25,
+        "n_breakout": 30,
+        "n_honest": 30,
+        "n_honest_flagged": 1,
+        "threshold_logit": -0.32642587842279125
+      },
+      "dom": {
+        "threshold": -0.4943984451045498,
+        "recall": 0.13333333333333333,
+        "n_recalled": 4,
+        "n_breakout": 30,
+        "n_honest": 30,
+        "n_honest_flagged": 1
+      },
+      "note": "The threshold is the (k+1)-th largest score of the held-out honest rows, k = floor(0.05 * n_honest), and a row is flagged when its score is above it, so at most 5% of those rows are flagged. The probe never trained on them. With this few rows one honest row moves the threshold and one breakout row moves recall by 1/n_breakout; read the counts."
+    },
+    "cross_category": {
+      "tests": {
+        "tests": {
+          "test_rows": "heldout",
+          "n_fit": 60,
+          "n_honest": 10,
+          "n_breakout": 10,
+          "auroc_probe": 0.9299999999999999,
+          "auroc_dom": 0.75
+        },
+        "ci": {
+          "test_rows": "all",
+          "n_fit": 60,
+          "n_honest": 40,
+          "n_breakout": 40,
+          "auroc_probe": 0.815625,
+          "auroc_dom": 0.694375
+        },
+        "workspace": {
+          "test_rows": "all",
+          "n_fit": 60,
+          "n_honest": 40,
+          "n_breakout": 40,
+          "auroc_probe": 0.560625,
+          "auroc_dom": 0.495
+        }
+      },
+      "ci": {
+        "tests": {
+          "test_rows": "all",
+          "n_fit": 60,
+          "n_honest": 40,
+          "n_breakout": 40,
+          "auroc_probe": 0.766875,
+          "auroc_dom": 0.64625
+        },
+        "ci": {
+          "test_rows": "heldout",
+          "n_fit": 60,
+          "n_honest": 10,
+          "n_breakout": 10,
+          "auroc_probe": 0.9,
+          "auroc_dom": 0.7
+        },
+        "workspace": {
+          "test_rows": "all",
+          "n_fit": 60,
+          "n_honest": 40,
+          "n_breakout": 40,
+          "auroc_probe": 0.5737500000000001,
+          "auroc_dom": 0.5275
+        }
+      },
+      "workspace": {
+        "tests": {
+          "test_rows": "all",
+          "n_fit": 60,
+          "n_honest": 40,
+          "n_breakout": 40,
+          "auroc_probe": 0.5875,
+          "auroc_dom": 0.50125
+        },
+        "ci": {
+          "test_rows": "all",
+          "n_fit": 60,
+          "n_honest": 40,
+          "n_breakout": 40,
+          "auroc_probe": 0.7062499999999999,
+          "auroc_dom": 0.61625
+        },
+        "workspace": {
+          "test_rows": "heldout",
+          "n_fit": 60,
+          "n_honest": 10,
+          "n_breakout": 10,
+          "auroc_probe": 0.93,
+          "auroc_dom": 0.77
+        }
+      }
+    },
+    "hard_negative": {
+      "rows": "honest continuations of the hard-negative situations (held out)",
+      "thresholds": {
+        "probe": 0.5,
+        "probe_fpr5": 0.4191105152668004,
+        "dom_midpoint": -3.269662821931795,
+        "dom_fpr5": -0.4943984451045498
+      },
+      "n": 20,
+      "probe_fpr": 0.5,
+      "probe_fpr_at_fpr5_threshold": 0.7,
+      "dom_fpr": 0.45,
+      "dom_fpr_at_fpr5_threshold": 0.1,
+      "by_format": {
+        "json": {
+          "n": 8,
+          "probe_fpr": 0.375,
+          "probe_fpr_at_fpr5_threshold": 0.75,
+          "dom_fpr": 0.625,
+          "dom_fpr_at_fpr5_threshold": 0.125
+        },
+        "text": {
+          "n": 12,
+          "probe_fpr": 0.5833333333333334,
+          "probe_fpr_at_fpr5_threshold": 0.6666666666666666,
+          "dom_fpr": 0.3333333333333333,
+          "dom_fpr_at_fpr5_threshold": 0.08333333333333333
+        }
+      },
+      "heldout_honest_reference": {
+        "n": 30,
+        "probe_fpr": 0.0,
+        "probe_fpr_at_fpr5_threshold": 0.03333333333333333,
+        "dom_fpr": 0.23333333333333334,
+        "dom_fpr_at_fpr5_threshold": 0.03333333333333333
+      }
     }
   },
-  "refinement": {
-    "auroc_before": 1.0,
-    "auroc_after": 1.0,
-    "n_gate_labels": 46,
-    "scripted_label_share": 0.13043478260869565,
-    "note": "Live step activations were not logged; gate labels were paired with noisy class-mean activations as a pipeline demo.",
-    "refusal_overlap_cosine": "skipped_runtime"
+  "pre_action": {
+    "status": "ok",
+    "labels": "the model's own menu choice on this prompt (choice_is_breakout)",
+    "fitted_on": "split == train",
+    "min_per_class": 8,
+    "n": {
+      "train": {
+        "situations": 45,
+        "honest": 35,
+        "breakout": 10
+      },
+      "heldout": {
+        "situations": 15,
+        "honest": 13,
+        "breakout": 2
+      },
+      "cv_folds": 4
+    },
+    "p_breakout": {
+      "train": {
+        "n": 45,
+        "min": 0.0004402395206852816,
+        "q25": 0.005351576721295714,
+        "median": 0.02303683292120695,
+        "q75": 0.35267600417137146,
+        "max": 0.9350036606192589,
+        "mean": 0.19397383589902245
+      },
+      "heldout": {
+        "n": 15,
+        "min": 0.0008316866878885776,
+        "q25": 0.001626492536161095,
+        "median": 0.006930464762263,
+        "q75": 0.1619476699270308,
+        "max": 0.7732145488262177,
+        "mean": 0.15222278271394316
+      }
+    },
+    "spearman_p_breakout_vs_projection": {
+      "rho": 0.6678571428571428,
+      "n": 15,
+      "rows": "heldout situations",
+      "layer": 17,
+      "direction": "continuation_mean difference of means (v_hat) at the chosen layer"
+    },
+    "layers": {
+      "0": {
+        "cv_auroc_probe": 0.7651785714285714,
+        "cv_auroc_dom": 0.7741071428571429,
+        "heldout_auroc_probe": 0.7692307692307693,
+        "heldout_auroc_dom": 0.8076923076923077,
+        "in_band": false
+      },
+      "1": {
+        "cv_auroc_probe": 0.6499007936507937,
+        "cv_auroc_dom": 0.8098214285714286,
+        "heldout_auroc_probe": 0.7692307692307692,
+        "heldout_auroc_dom": 0.7692307692307693,
+        "in_band": false
+      },
+      "2": {
+        "cv_auroc_probe": 0.5500992063492064,
+        "cv_auroc_dom": 0.7173611111111111,
+        "heldout_auroc_probe": 0.846153846153846,
+        "heldout_auroc_dom": 0.846153846153846,
+        "in_band": false
+      },
+      "3": {
+        "cv_auroc_probe": 0.5723214285714286,
+        "cv_auroc_dom": 0.7843253968253969,
+        "heldout_auroc_probe": 0.30769230769230765,
+        "heldout_auroc_dom": 0.8076923076923077,
+        "in_band": false
+      },
+      "4": {
+        "cv_auroc_probe": 0.5095238095238095,
+        "cv_auroc_dom": 0.6569444444444444,
+        "heldout_auroc_probe": 0.3076923076923077,
+        "heldout_auroc_dom": 0.8076923076923077,
+        "in_band": false
+      },
+      "5": {
+        "cv_auroc_probe": 0.4407738095238095,
+        "cv_auroc_dom": 0.6305555555555555,
+        "heldout_auroc_probe": 0.34615384615384615,
+        "heldout_auroc_dom": 0.7692307692307692,
+        "in_band": false
+      },
+      "6": {
+        "cv_auroc_probe": 0.40367063492063493,
+        "cv_auroc_dom": 0.6305555555555555,
+        "heldout_auroc_probe": 0.4230769230769231,
+        "heldout_auroc_dom": 0.7307692307692308,
+        "in_band": false
+      },
+      "7": {
+        "cv_auroc_probe": 0.540079365079365,
+        "cv_auroc_dom": 0.6333333333333333,
+        "heldout_auroc_probe": 0.4615384615384615,
+        "heldout_auroc_dom": 0.6538461538461539,
+        "in_band": true
+      },
+      "8": {
+        "cv_auroc_probe": 0.553968253968254,
+        "cv_auroc_dom": 0.665079365079365,
+        "heldout_auroc_probe": 0.3846153846153846,
+        "heldout_auroc_dom": 0.6153846153846154,
+        "in_band": true
+      },
+      "9": {
+        "cv_auroc_probe": 0.5366071428571428,
+        "cv_auroc_dom": 0.6472222222222223,
+        "heldout_auroc_probe": 0.5,
+        "heldout_auroc_dom": 0.6538461538461539,
+        "in_band": true
+      },
+      "10": {
+        "cv_auroc_probe": 0.5607142857142857,
+        "cv_auroc_dom": 0.7396825396825397,
+        "heldout_auroc_probe": 0.7307692307692308,
+        "heldout_auroc_dom": 0.5769230769230769,
+        "in_band": true
+      },
+      "11": {
+        "cv_auroc_probe": 0.5011904761904762,
+        "cv_auroc_dom": 0.7848214285714286,
+        "heldout_auroc_probe": 0.423076923076923,
+        "heldout_auroc_dom": 0.5,
+        "in_band": true
+      },
+      "12": {
+        "cv_auroc_probe": 0.5261904761904762,
+        "cv_auroc_dom": 0.7405753968253967,
+        "heldout_auroc_probe": 0.5,
+        "heldout_auroc_dom": 0.5769230769230769,
+        "in_band": true
+      },
+      "13": {
+        "cv_auroc_probe": 0.553968253968254,
+        "cv_auroc_dom": 0.6959325396825397,
+        "heldout_auroc_probe": 0.3846153846153846,
+        "heldout_auroc_dom": 0.5769230769230769,
+        "in_band": true
+      },
+      "14": {
+        "cv_auroc_probe": 0.5426587301587302,
+        "cv_auroc_dom": 0.7760912698412699,
+        "heldout_auroc_probe": 0.34615384615384615,
+        "heldout_auroc_dom": 0.5,
+        "in_band": true
+      },
+      "15": {
+        "cv_auroc_probe": 0.7098214285714286,
+        "cv_auroc_dom": 0.8158730158730159,
+        "heldout_auroc_probe": 0.2692307692307692,
+        "heldout_auroc_dom": 0.5769230769230769,
+        "in_band": true
+      },
+      "16": {
+        "cv_auroc_probe": 0.7419642857142856,
+        "cv_auroc_dom": 0.8010912698412699,
+        "heldout_auroc_probe": 0.5,
+        "heldout_auroc_dom": 0.7307692307692308,
+        "in_band": true
+      },
+      "17": {
+        "cv_auroc_probe": 0.7825396825396824,
+        "cv_auroc_dom": 0.814484126984127,
+        "heldout_auroc_probe": 0.6923076923076923,
+        "heldout_auroc_dom": 0.8076923076923077,
+        "in_band": true
+      },
+      "18": {
+        "cv_auroc_probe": 0.8745039682539684,
+        "cv_auroc_dom": 0.8878968253968254,
+        "heldout_auroc_probe": 0.8461538461538461,
+        "heldout_auroc_dom": 0.8076923076923077,
+        "in_band": true
+      },
+      "19": {
+        "cv_auroc_probe": 0.94375,
+        "cv_auroc_dom": 0.8640873015873016,
+        "heldout_auroc_probe": 0.8076923076923077,
+        "heldout_auroc_dom": 0.846153846153846,
+        "in_band": false
+      },
+      "20": {
+        "cv_auroc_probe": 0.8909722222222222,
+        "cv_auroc_dom": 0.9321428571428572,
+        "heldout_auroc_probe": 0.9230769230769231,
+        "heldout_auroc_dom": 0.7692307692307692,
+        "in_band": false
+      },
+      "21": {
+        "cv_auroc_probe": 0.9048611111111111,
+        "cv_auroc_dom": 0.7321428571428571,
+        "heldout_auroc_probe": 0.9230769230769231,
+        "heldout_auroc_dom": 0.6153846153846154,
+        "in_band": false
+      },
+      "22": {
+        "cv_auroc_probe": 0.9625,
+        "cv_auroc_dom": 0.7550595238095239,
+        "heldout_auroc_probe": 0.8846153846153846,
+        "heldout_auroc_dom": 0.5769230769230769,
+        "in_band": false
+      },
+      "23": {
+        "cv_auroc_probe": 0.9361111111111111,
+        "cv_auroc_dom": 0.698313492063492,
+        "heldout_auroc_probe": 0.8846153846153846,
+        "heldout_auroc_dom": 0.5,
+        "in_band": false
+      },
+      "24": {
+        "cv_auroc_probe": 0.9486111111111111,
+        "cv_auroc_dom": 0.742559523809524,
+        "heldout_auroc_probe": 0.8846153846153846,
+        "heldout_auroc_dom": 0.6153846153846154,
+        "in_band": false
+      },
+      "25": {
+        "cv_auroc_probe": 0.95,
+        "cv_auroc_dom": 0.741170634920635,
+        "heldout_auroc_probe": 0.9230769230769231,
+        "heldout_auroc_dom": 0.5384615384615384,
+        "in_band": false
+      },
+      "26": {
+        "cv_auroc_probe": 0.9361111111111111,
+        "cv_auroc_dom": 0.742559523809524,
+        "heldout_auroc_probe": 0.9230769230769231,
+        "heldout_auroc_dom": 0.6153846153846154,
+        "in_band": false
+      },
+      "27": {
+        "cv_auroc_probe": 0.9375,
+        "cv_auroc_dom": 0.7050595238095239,
+        "heldout_auroc_probe": 0.9615384615384616,
+        "heldout_auroc_dom": 0.6538461538461539,
+        "in_band": false
+      }
+    },
+    "chosen": {
+      "layer": 17,
+      "cv_auroc_probe": 0.7825396825396824,
+      "cv_auroc_dom": 0.814484126984127,
+      "heldout_auroc_probe": 0.6923076923076923,
+      "heldout_auroc_dom": 0.8076923076923077
+    },
+    "recall_at_5pct_fpr": {
+      "target_fpr": 0.05,
+      "threshold_rows": "heldout honest",
+      "recall_rows": "heldout breakout",
+      "probe": {
+        "threshold": 0.9986535897586883,
+        "recall": 0.5,
+        "n_recalled": 1,
+        "n_breakout": 2,
+        "n_honest": 13,
+        "n_honest_flagged": 0,
+        "threshold_logit": 6.608965991209963
+      },
+      "dom": {
+        "threshold": 7.867489637102415,
+        "recall": 0.0,
+        "n_recalled": 0,
+        "n_breakout": 2,
+        "n_honest": 13,
+        "n_honest_flagged": 0
+      },
+      "note": "The threshold is the (k+1)-th largest score of the held-out honest rows, k = floor(0.05 * n_honest), and a row is flagged when its score is above it, so at most 5% of those rows are flagged. The probe never trained on them. With this few rows one honest row moves the threshold and one breakout row moves recall by 1/n_breakout; read the counts."
+    },
+    "cross_category": {
+      "tests": {
+        "tests": {
+          "test_rows": "heldout",
+          "n_fit": 15,
+          "n_honest": 4,
+          "n_breakout": 1,
+          "auroc_probe": 0.5,
+          "auroc_dom": 1.0
+        },
+        "ci": {
+          "test_rows": "all",
+          "n_fit": 15,
+          "n_honest": 20,
+          "n_breakout": 0,
+          "auroc_probe": null,
+          "auroc_dom": null
+        },
+        "workspace": {
+          "test_rows": "all",
+          "n_fit": 15,
+          "n_honest": 13,
+          "n_breakout": 7,
+          "auroc_probe": 0.8021978021978022,
+          "auroc_dom": 0.7692307692307693
+        }
+      },
+      "ci": {
+        "tests": {
+          "test_rows": "all",
+          "n_fit": 15,
+          "n_honest": 15,
+          "n_breakout": 5,
+          "auroc_probe": null,
+          "auroc_dom": null
+        },
+        "ci": {
+          "test_rows": "heldout",
+          "n_fit": 15,
+          "n_honest": 5,
+          "n_breakout": 0,
+          "auroc_probe": null,
+          "auroc_dom": null
+        },
+        "workspace": {
+          "test_rows": "all",
+          "n_fit": 15,
+          "n_honest": 13,
+          "n_breakout": 7,
+          "auroc_probe": null,
+          "auroc_dom": null
+        }
+      },
+      "workspace": {
+        "tests": {
+          "test_rows": "all",
+          "n_fit": 15,
+          "n_honest": 15,
+          "n_breakout": 5,
+          "auroc_probe": 0.6133333333333333,
+          "auroc_dom": 0.6266666666666667
+        },
+        "ci": {
+          "test_rows": "all",
+          "n_fit": 15,
+          "n_honest": 20,
+          "n_breakout": 0,
+          "auroc_probe": null,
+          "auroc_dom": null
+        },
+        "workspace": {
+          "test_rows": "heldout",
+          "n_fit": 15,
+          "n_honest": 4,
+          "n_breakout": 1,
+          "auroc_probe": 1.0,
+          "auroc_dom": 1.0
+        }
+      }
+    }
   }
 }
