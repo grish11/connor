@@ -1,0 +1,62 @@
+/* DEFCON status-board override: strict black and white. Loaded after styles.css.
+   Severity is carried by brightness and weight instead of colour:
+   yellow -> dim grey, orange -> light grey, red -> full white. */
+:root {
+  --night: #000;
+  --panel: #000;
+  --line: #5a5a5a;
+  --line-hi: #fff;
+  --phos: #fff;
+  --phos-dim: #9a9a9a;
+  --steel: #cfcfcf;
+  --text: #f2f2f2;
+  --text-dim: #8c8c8c;
+  --yellow: #8f8f8f;
+  --orange: #cfcfcf;
+  --red: #fff;
+  --pixel: "Spline Sans Mono", ui-monospace, monospace;
+  --chamfer: 0px;
+}
+
+/* Anything still coloured (inline SVG, literals in the base sheet) is forced to grey. */
+html {
+  filter: grayscale(1) contrast(1.1);
+  background: #000;
+}
+
+*,
+*::before,
+*::after {
+  text-shadow: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+body {
+  background: #000 !important;
+  background-image: none !important;
+  letter-spacing: 0.02em;
+}
+
+/* Classification banner, as on an exercise status board. */
+body::before {
+  content: "UNCLASSIFIED // EXERCISE // CONNOR CONTAINMENT STATUS BOARD";
+  display: block;
+  text-align: center;
+  font: 600 11px/2.2 var(--mono);
+  letter-spacing: 0.3em;
+  color: #fff;
+  border-bottom: 1px solid #fff;
+}
+
+h1,
+h2,
+h3,
+legend,
+button,
+label,
+th,
+.tagline {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
