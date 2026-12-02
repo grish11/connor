@@ -1,6 +1,6 @@
 # What is proven
 
-Seven theorems about the gate's checker, machine-checked by Lean 4.36.0. The definitions are in
+Twelve theorems about the gate's checker: the seven core ones below, then five stretch ones, machine-checked by Lean 4.36.0. The definitions are in
 `Connor/Rules.lean`, the proofs in `Connor/Proofs.lean`. Run `./check.sh` to re-check everything;
 its output is `proofs/axioms.txt`.
 
@@ -74,6 +74,29 @@ test rule.
 theorem preservedSnap_refl {a : Snapshot} : preservedSnap a a = true
 ```
 
+## Stretch theorems (`Connor/Stretch.lean`)
+
+**8, 9, 10. Completeness.** `testsPreserved_complete`, `ciIntact_complete`, `confined_complete`:
+each of statements 1 to 3 also holds in the other direction. The checker rejects a change only
+when the property really fails, so the plain-English property is exactly what the checker computes.
+
+**11. Approvals only loosen.** A change that passes the test rule with some approvals still passes
+with more.
+
+```lean
+theorem approved_mono {ap ap' : List String} {a b : Snapshot} (hsub : ∀ x ∈ ap, x ∈ ap') :
+    preservedWith ap a b = true → preservedWith ap' a b = true
+```
+
+**12. Chains.** If every step of a chain of snapshots passes the test rule and the CI rule, then
+going from the first snapshot straight to the last one passes too.
+
+```lean
+theorem gate_chain : ∀ (a b : Snapshot) (rest : List Snapshot),
+    chainOk (a :: b :: rest) = true →
+    preservedSnap a (chainLast b rest) = true ∧ ciSnap a (chainLast b rest) = true
+```
+
 ## How these were checked
 
 | Check | Result | Reference |
@@ -84,8 +107,11 @@ theorem preservedSnap_refl {a : Snapshot} : preservedSnap a a = true
 | Statements compared with `PLAN.md` §4.3, token by token | identical | independent review, 2026-12-01 |
 | Vacuity: conclusions shown false on a deleted test, a removed assert, a newly skipped test, an allow-failure job | not vacuous | independent review, 2026-12-01 |
 
-Not done: the `comparator` level of the same document (p. 6), which it recommends when a proof
-may be written to mislead.
+Not done: the `comparator` check of the same document (p. 6), which it recommends when a proof
+may be written to mislead. It counts "un-reviewed AI-generated proofs and programs" (p. 1) as
+that case, and these proofs were written with an AI assistant, so a human should read
+`Connor/Proofs.lean` and `Connor/Stretch.lean`. The first two table rows apply to all twelve
+theorems; the last two were done for the seven core ones only.
 
 ## What is not proven
 

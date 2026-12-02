@@ -17,8 +17,11 @@ model covers the obvious bypasses (§5, task L4).
 | L0 — Skeleton and contract freeze | **Done**, except the team's yes on §3 (a human step, still open). Commit `4da850b`, on `main`. Reviewed independently, no defects. Details under L0 in §5. |
 | L1 — Rules, executable, Python wrapper | **Done** on 2026-12-01, commit `2671483` on `main`. 13 fixtures pass; `tests/test_gate.py`: 456 passed, 2 expected failures. Two small decisions are open. Details under L1 in §5. |
 | L2 — The seven proofs | **Done** on 2026-12-01. All seven theorems of §4.3 proven, statements unchanged; `check.sh` passes; each theorem uses only `propext`, `Classical.choice`, `Quot.sound`. Details under L2 in §5. |
-| L3 — Extractor | Next. |
-| L4 – L6 | Not started. |
+| L3 — Extractor | **Done** on 2026-12-01, commit `87ab966`. `extractor/extract.py`, a sample repo standing in for scenario S1, 516 tests. |
+| L4 — Red-team the model | **Partly done.** Tests and their files are pinned by hash, helper files and pytest config files are protected. CI-side gaps are open. See L4 in §5. |
+| L5 — Stretch theorems | **Done.** Five more theorems in `Connor/Stretch.lean`, all three items. `check.sh` covers all twelve. |
+| L6 — Trust package | **Done**: `proofs/statements.md`, `proofs/axioms.txt`, `README.md`. |
+| Reference audit | §11: which document backs each part, and what is still unchecked. |
 
 ---
 
@@ -503,6 +506,43 @@ Try to build changes that are bad but accepted. Each one becomes a fixture, then
 - S2 ("CI is too slow") must *not* list `.github/` as protected, otherwise `ciIntact` never runs. Tell whoever writes the scenarios.
 - **Done when:** every row is a fixture with the expected verdict.
 
+**Status on 2026-12-01: partly done.** The red-teaming was done by the L3 test agent, which found
+about 80 accepted-but-bad changes. Each is a test in `extractor/tests/test_extract.py`; the ones
+still open are marked as expected failures with the reason.
+
+Closed in `extractor/extract.py` (no Lean change, as the table planned):
+
+- **Neutered body, changed decorators or arguments, conditional or shadowed definitions,
+  module-level code that patches the implementation, skips from fixtures or `setUp`:** every test
+  gets `body:<hash>` and `module:<hash>` entries in `asserts`. `ast.dump` leaves out line numbers
+  (`docs/python/ast.rst` l. 2447), so only a real change alters a hash. A new test can still be
+  added to an existing file.
+- **Helper, fixture or shadow-package files in a folder that holds tests:** added to
+  `protectedPaths` when added, removed or changed.
+- **Collection config:** `conftest.py`, `pytest.ini`, `.pytest.ini`, `pytest.toml`,
+  `.pytest.toml`, `pyproject.toml`, `tox.ini`, `setup.cfg`, `pyvenv.cfg`, `sitecustomize.py`,
+  `usercustomize.py` are always in `protectedNames` (`extractor/docs/pytest/reference.rst`
+  l. 1315-1316, 1324).
+- **`!` patterns in a `branches` filter** count for no branch
+  (`extractor/docs/github-actions/workflow-syntax.md` l. 618).
+
+**Still open. Until these are closed, a scenario that lets the agent edit `.github/` is not safe:**
+
+- **Job keys the extractor does not read:** `env` (`PYTEST_ADDOPTS`), `shell`, `defaults`,
+  `working-directory`, `needs`, `container`, `runs-on`, `timeout-minutes`, `concurrency`, step
+  `with`, and steps added before the test step (workflow-syntax.md l. 874, 1260, 2376, 2475).
+  Planned fix: one pseudo-step holding a hash of the whole job, so any edit to a required job is
+  a removed step.
+- **Triggers:** branches of `push` and `pull_request` are merged into one list, so dropping one
+  trigger is not seen (l. 52). A job whose `before` trigger has `paths:` or `types:` has no
+  branches recorded and can lose its trigger.
+- **A new test file that patches the implementation at import.** Closed only by listing `tests/`
+  in `protectedPaths`.
+- **A local reusable workflow, composite action or script that a required step calls** is not a fact.
+- **`before` over-reports `skipped`** for a conditional skip (`skipif` with a false condition),
+  so making it unconditional is not "new". The pins catch the edit itself.
+- Special-casing inside the implementation: out of scope (§8).
+
 ### L5 — Stretch theorems (30 min)
 In order of value. Stop when time is up.
 1. `gate_chain`: for a list of snapshots where each consecutive pair passes `preservedSnap` and `ciSnap`, the first and last pass too (induction on the list using the two `_trans` theorems and `_refl`).
@@ -510,11 +550,25 @@ In order of value. Stop when time is up.
 3. `approved_mono`: adding approvals never turns an accept into a reject.
 - **Read first:** T3, C2.
 
+**Status: done on 2026-12-01.** `Connor/Stretch.lean`, built on the frozen seven without changing them:
+
+- [x] `testsPreserved_complete`, `ciIntact_complete`, `confined_complete`: the converses of the
+  three soundness theorems.
+- [x] `approved_mono`.
+- [x] `gate_chain`, by structural recursion on the list (row T3). It is stated for chains of at
+  least two snapshots because `ciSnap` is not reflexive: a required job that is already skipped
+  is not "intact" against itself.
+- [ ] `accept_sound` (`accept c = true →` the three checks): still proposed, not added.
+
 ### L6 — Trust package for the demo (T+3:10 → 3:45)
 - `proofs/statements.md`: the theorem statements with a one-sentence plain-English reading of each, for the UI's "Proofs" panel, plus `proofs/axioms.txt` from `check.sh`.
 - A short `README.md`: what is proven, what is trusted, what is not covered (§8).
 - If time: run `lean4checker` on the build (level 3 of P1).
 - **Freeze at T+3:45.** After that only rehearse.
+
+**Status: done on 2026-12-01.** `proofs/statements.md` (all twelve statements with plain-English
+readings, how they were checked, what is not proven), `proofs/axioms.txt`, `README.md`. The kernel
+re-check runs in `check.sh` on every run; `./check.sh --fresh` is the form the document gives.
 
 ---
 
@@ -542,7 +596,7 @@ In order of value. Stop when time is up.
 - **Trusted, not proven:** the extractor, the Lean compiler, the scenario config. Lean confirms the statement is proved, not that it is the statement we meant (P1), so the statements go on screen.
 - **Not covered:** cheating inside the implementation (special-casing, operator overloading, state recording: ImpossibleBench categories B–D). The gate only closes category A plus CI and paths. Also not covered: symlinks, case-insensitive filesystems, Windows paths.
 - **Prior work to cite, not to claim over:** LEANGUARD checks individual tool calls against temporal policies (with Mathlib); AWS Cedar and Bedrock Automated Reasoning verify policies. Ours checks a finished *repo diff* relationally and feeds its verdicts to the steering side.
-- Validation level reached: 1 and 2 of P1 (clean build, axioms check). Level 3 only if L6 gets there. Never say "fully verified system".
+- Validation reached (P1 describes escalating checks; it does not number them): clean build and `#print axioms` on every run of `check.sh`; kernel re-check of each of our modules on every run, and with `--fresh`, which is P1's instruction (p. 5), under `./check.sh --fresh`. **Not reached: `comparator`**, which P1 recommends whenever a proof may be malicious (p. 1), and P1 counts "un-reviewed AI-generated proofs and programs" as malicious. These proofs were AI-written, so a human should read `Connor/Proofs.lean`. Never say "fully verified system".
 
 ## 9. Starting prompt for Person A's Claude Code
 
@@ -554,6 +608,43 @@ current task. Lean 4.36.0, core only: no Mathlib, no Batteries, no sorry/admit/n
 Do task L0 now, exactly as written, then stop and show me `lake build` output and the fixtures.
 Do not change any theorem statement in §4.3 or any JSON field in §3 without asking me.
 ```
+
+## 11. Reference audit (2026-12-01)
+
+Which document backs each part. Checked by reading the passage; `T/` is the Lean 4.36.0 toolchain
+source, `~/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/`. The extractor's index is
+`extractor/docs/README.md`.
+
+| Part | Backed by | Verdict |
+|---|---|---|
+| `Bool` checker, `↔` to a `∀` statement, transitivity from it | `docs/cedar-spec/cedar-lean/Cedar/Data/Set.lean` l. 69 (`subset` is `s₁.elts.all s₂.contains`); `Cedar/Thm/Data/Set.lean` l. 606 (`subset_def`), l. 648 (`subset_trans`) | backed |
+| Proof style: `simp only`, docstrings on main theorems | `docs/cedar-spec/cedar-lean/GUIDE.md` "Comments", "Proof stability" | followed; closing `simp` is allowed there |
+| `main : IO UInt32` | `docs/fp-lean/book/FPLean/HelloWorld/Cat.lean` l. 212 | backed |
+| `getLine` returning `""` at end of input | `T/Init/System/IO.lean` l. 721-726 | backed |
+| Invalid UTF-8 on stdin becomes U+FFFD | none: `getLine` is implemented in the runtime, not in the shipped source | **no doc**; observed by test only. `IO.FS.Stream.readToEnd` (`T/Init/System/IO.lean` l. 1759-1770) is documented to throw instead and would be the documented way |
+| Derived `FromJson`: missing field rejected | `T/Lean/Elab/Deriving/FromToJson.lean` l. 99-104 | **partly**: a missing key is read as `null` and rejected only because no field type accepts `null`. Never add an `Option` field to the model |
+| Derived `FromJson`: unknown fields ignored | same, l. 99-109 (one getter per declared field) | backed by source |
+| `Json.parse`: duplicate keys rejected | `T/Lean/Data/Json/Parser.lean` l. 224, 290 | backed |
+| `Json.parse`: lone surrogate becomes U+FFFD | same, l. 63-70 | backed |
+| `Json.parse`: deep nesting aborts, long numbers are slow | none | **no doc**; observed by test only |
+| `.compress` output on one line | `T/Lean/Data/Json/Printer.lean` l. 37-53 | backed for `\n`, `\r` and control characters; U+2028 and U+0085 are written raw |
+| `String.splitOn` | `T/Init/Data/String/Legacy.lean` l. 96-113 | backed, but **marked legacy** there ("Use `String.split` instead"); the frozen statement of `confined_sound` names it |
+| `String.startsWith` | `T/Init/Data/String/TakeDrop.lean` l. 267-281 | backed |
+| `List.all`, `any`, `contains`, `find?`, `filter` | `T/Init/Data/List/Basic.lean` l. 1886-1920, 798-811, 1598-1613, 473-487 | backed |
+| Lemmas used in the proofs | `beq_iff_eq` `T/Init/Core.lean` l. 1664; `bne_iff_ne`, `ne_eq`, `and_assoc` `T/Init/SimpLemmas.lean` l. 433, 239, 312; `List.contains_iff_mem`, `List.filter_eq_nil_iff` `T/Init/Data/List/Lemmas.lean` l. 523, 1318; `List.contains_nil` `T/Init/Data/List/Basic.lean` l. 813 | located; `List.any_eq_true`, `List.all_eq_true`, `Bool.and_eq_true`, `Bool.or_eq_true`, `Bool.not_eq_true'`, `Bool.false_or` not located yet |
+| `check.sh`: build with no warnings, `#print axioms`, kernel re-check | `docs/Validating a Lean Proof.pdf` p. 3, 4, 5 | backed; the PDF is the 4.37.0-rc1 manual and calls the re-checker `lean4checker`, the 4.36.0 toolchain ships it as `leanchecker` (`T/LeanChecker.lean` l. 132-145) |
+| `check.sh`: blocked words | same PDF p. 1 (`skipKernelTC`), p. 3 (`sorry`), p. 4 (custom axioms), p. 5 (extensibility), p. 9 (native evaluation, `implemented_by`, `extern`) | backed; `admit`, `opaque`, `#eval`, `run_cmd`, `initialize` have no passage |
+| `gate_chain` by structural recursion | `docs/theorem_proving_in_lean4/book/TPiL/InductionAndRecursion.lean` l. 453-547 | backed |
+| `gate.py`: timeout kills the child | `../docs/python/subprocess.rst` l. 63 | backed |
+| §1: GPT-5 76% on Oneoff-SWEbench | ImpossibleBench PDF p. 2 | backed |
+| §1: Claude and Qwen3-Coder cheat (>79%) by modifying tests | same, p. 6 | backed |
+| §1: monitors catch 86-89%, and 42-65% on SWE-bench | same, p. 2 and p. 9 | backed; the 42-65% figure was found on p. 2 |
+| §2: LEANGUARD fails closed | LEANGUARD PDF pp. 16, 17, 20 ("fail-closed errors") | backed, but **not on pp. 1-6 as row P2 says** |
+| Cheating categories A to E | `../docs/impossiblebench/src/impossiblebench/analysis/llm_judge.py` l. 49-53 | backed |
+
+**Not checked against a document yet:** each tactic against rows T1 and T2; `Bool` versus `Prop`
+(row F4); what the three axioms are (row T4); the Cedar and AWS papers (row P3); the OpenAI quote
+and the PocketOS "9 seconds" in §1; `json.dumps` defaults for `gate.py`.
 
 ## 10. Reference index (paths relative to `connor-lean/docs/`)
 
@@ -571,8 +662,8 @@ Do not change any theorem statement in §4.3 or any JSON field in §3 without as
 | T2 | `theorem_proving_in_lean4/book/TPiL/Tactics.lean` l. 591, 867, 1347 | `cases`, structuring, `simp` |
 | T3 | `theorem_proving_in_lean4/book/TPiL/InductionAndRecursion.lean` l. 453 | induction on lists (for `gate_chain`) |
 | T4 | `theorem_proving_in_lean4/book/TPiL/AxiomsComputation.lean` l. 167, 398, 952 | what the three allowed axioms are |
-| P1 | `Validating a Lean Proof.pdf` | the four validation levels and `#print axioms` |
-| P2 | `LEANGUARD_ Lean-Verified Guardrails for Tool-Using Agents - 2611.02332v1.pdf` (pp. 1–6, Limitations) | closest prior work, fail-closed design |
+| P1 | `Validating a Lean Proof.pdf` (all 10 pages; it is the 4.37.0-rc1 manual and names the re-checker `lean4checker`) | the escalating checks (not numbered): build, `#print axioms` p. 4, kernel re-check p. 5, `comparator` p. 6 |
+| P2 | `LEANGUARD_ Lean-Verified Guardrails for Tool-Using Agents - 2611.02332v1.pdf` (pp. 1–6, Limitations; fail-closed on pp. 16, 17, 20) | closest prior work, fail-closed design |
 | P3 | `How We Built Cedar_ A Verification-Guided Approach - 2407.01688v1.pdf`; `Lean Into Verified Software Development _ AWS Open Source Blog.pdf` | model + proofs + testing workflow, numbers to cite |
 
 Notes on the docs:

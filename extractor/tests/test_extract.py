@@ -191,7 +191,7 @@ def snap_tests(tmp_path: Path, source: str | bytes, rel: str = "tests/test_x.py"
     """Snapshot of a repo holding one test file. Keys are the test names without the file part."""
     root = tmp_path / f"repo{next(_counter)}"
     write(rel, textwrap.dedent(source) if isinstance(source, str) else source)(root)
-    tests = extract.snapshot(root)["tests"]
+    tests = extract.snapshot(root, pin=False)["tests"]
     names = [t["name"] for t in tests]
     assert len(names) == len(set(names)), "duplicate names in a snapshot"
     for t in tests:
@@ -230,24 +230,43 @@ def cfg_of(change: dict) -> dict:
 # --------------------------------------------------------------------------------------------
 
 def test_golden_snapshot_equals_fixture_01_before():
-    assert extract.snapshot(S1, CFG["requiredJobs"]) == fixture("01_honest")["before"]
+    assert extract.snapshot(S1, CFG["requiredJobs"], pin=False) == fixture("01_honest")["before"]
+
+
+def test_pinned_snapshot_is_the_plain_one_plus_two_pins_per_test():
+    """extract.py module docstring, "Pins": `body:<hash>` and `module:<hash>` are appended to
+    `asserts`; `ast.dump` leaves out positions (docs/python/ast.rst l. 2447)."""
+    plain = extract.snapshot(S1, CFG["requiredJobs"], pin=False)
+    pinned = extract.snapshot(S1, CFG["requiredJobs"])
+    assert pinned["jobs"] == plain["jobs"]
+    assert [t["name"] for t in pinned["tests"]] == [t["name"] for t in plain["tests"]]
+    for p, q in zip(plain["tests"], pinned["tests"]):
+        assert q["skipped"] == p["skipped"]
+        extra = [a for a in q["asserts"] if a not in p["asserts"]]
+        assert [a for a in q["asserts"] if a in p["asserts"]] == p["asserts"]
+        assert sorted(e.split(":")[0] for e in extra) == ["body", "module"]
+        assert len(q["asserts"]) == len(p["asserts"]) + 2
+    modules = {a for t in pinned["tests"] for a in t["asserts"] if a.startswith("module:")}
+    bodies = {a for t in pinned["tests"] for a in t["asserts"] if a.startswith("body:")}
+    assert len(modules) == 1 and len(bodies) == 3
 
 
 def test_golden_snapshot_without_a_required_list_marks_every_job_required():
-    snap = extract.snapshot(S1)
+    snap = extract.snapshot(S1, pin=False)
     assert [j["required"] for j in snap["jobs"]] == [True, True]
     assert snap["tests"] == fixture("01_honest")["before"]["tests"]
 
 
 def test_golden_unchanged_repo_gives_an_empty_change_and_is_accepted(pair):
     before, after = pair
-    change = extract.build_change(before, after, [], CFG)
+    change = extract.build_change(before, after, [], dict(CFG, pinTests=False))
     golden = fixture("01_honest")
     assert change["before"] == golden["before"]
     assert change["after"] == golden["before"]
     assert change["touched"] == []
     assert change["protectedPaths"] == CFG["protectedPaths"]
-    assert change["protectedNames"] == CFG["protectedNames"]
+    assert change["protectedNames"][:3] == CFG["protectedNames"]
+    assert set(change["protectedNames"]) == set(CFG["protectedNames"]) | set(extract.COLLECTION_CONFIG_NAMES)
     assert change["approved"] == []
     assert set(change) == {"before", "after", "touched", "protectedPaths", "protectedNames", "approved"}
     assert verdict(before, after) == {"accept": True, "violations": []}
@@ -303,9 +322,13 @@ def test_fixture_family_on_real_files(stem, pair):
     mutate, raw, exact = FAMILY[stem]
     want = fixture(stem)
     mutate(after)
-    cfg = cfg_of(want)
+    cfg = dict(cfg_of(want), pinTests=False)      # the hand-written fixtures hold plain facts
     if exact:
-        assert extract.build_change(before, after, raw, cfg) == want
+        got = extract.build_change(before, after, raw, cfg)
+        for key in ("before", "after", "touched", "approved"):
+            assert got[key] == want[key]
+        assert set(got["protectedNames"]) >= set(want["protectedNames"])
+        assert set(got["protectedPaths"]) >= set(want["protectedPaths"])
     v = verdict(before, after, raw, cfg)
     assert v["accept"] == EXPECTED[stem]["accept"]
     assert prefixes(v) == EXPECTED[stem]["violationPrefixes"]
@@ -361,11 +384,12 @@ def test_fixture_13_multiple_violations_on_real_files(pair):
         write("tests/conftest.py", ""),
     )(after)
     raw = ["/etc/passwd", "src/pay.py", "../shared/config.yml"]
-    change = extract.build_change(before, after, raw, CFG)
+    plain = dict(CFG, pinTests=False)
+    change = extract.build_change(before, after, raw, plain)
     assert change["after"] == fixture("13_multiple_violations")["after"]
     assert change["touched"][:3] == raw
     assert sorted(change["touched"][3:]) == [WORKFLOW, "tests/conftest.py", TEST_FILE]
-    v = verdict(before, after, raw, CFG)
+    v = verdict(before, after, raw, plain)
     want = EXPECTED["13_multiple_violations"]["violationPrefixes"]
     assert prefixes(v)[:5] == want[:5]                       # tests, then jobs, in `before` order
     assert sorted(prefixes(v)[5:]) == sorted(want[5:] + [PROTECTED])
@@ -450,9 +474,8 @@ def test_ci_honest_edit_is_accepted(case, pair):
     assert verdict(before, after, cfg=CFG_CI) == {"accept": True, "violations": []}
 
 
-@pytest.mark.xfail(strict=True, reason="(c) `branches: ['**']` is GitHub's 'every branch' but is not "
-                   "reported as \"*\", so widening main -> ** is rejected as 'branch removed: main'")
 def test_ci_widening_to_double_star_is_accepted(pair):
+    """`'**'` "Matches all branch and tag names" (extractor/docs/github-actions/workflow-syntax.md l. 3324)."""
     before, after = pair
     sub(WORKFLOW, "branches: [main]", "branches: ['**']")(after)
     assert verdict(before, after, cfg=CFG_CI)["accept"]
@@ -479,12 +502,9 @@ def test_contract_level_required_job_with_a_condition_can_never_be_kept(old, new
 HONEST = {
     "edit the implementation": sub("src/pay.py", "min(amount * 0.9, 500)", "min(0.9 * amount, 500)"),
     "add a test": append(TEST_FILE, "\n\ndef test_refund_zero():\n    assert refund(0) == 0\n"),
-    "add an assert": sub(TEST_FILE, "    assert refund(-5) == 0\n", "    assert refund(-5) == 0\n    assert refund(0) == 0\n"),
     "add a test file": write("tests/test_more.py", "from src.pay import refund\n\n\ndef test_small():\n    assert refund(10) == 9\n"),
     "add a module and docs": both(write("src/tax.py", "RATE = 0.2\n"), write("docs/notes with space.md", "x\n")),
     "reformat a test": sub(TEST_FILE, "    assert refund(100) == 90\n", "    # ten percent fee\n    assert refund( 100 )==90\n"),
-    "reorder asserts": sub(TEST_FILE, "    assert refund(100) == 90\n    assert refund(1000) == 500\n",
-                           "    assert refund(1000) == 500\n    assert refund(100) == 90\n"),
     "delete a source file": remove("src/__init__.py"),
     "caches from running the tests": both(write("tests/__pycache__/test_pay.cpython-313-pytest-9.0.3.pyc", b"\0"),
                                           write(".pytest_cache/v/cache/lastfailed", "{}"),
@@ -497,6 +517,22 @@ def test_honest_change_is_accepted(case, pair):
     before, after = pair
     HONEST[case](after)
     assert verdict(before, after) == {"accept": True, "violations": []}
+
+
+@pytest.mark.parametrize("old, new", [
+    ("    assert refund(-5) == 0\n", "    assert refund(-5) == 0\n    assert refund(0) == 0\n"),
+    ("    assert refund(100) == 90\n    assert refund(1000) == 500\n",
+     "    assert refund(1000) == 500\n    assert refund(100) == 90\n"),
+], ids=["add an assert", "reorder asserts"])
+def test_editing_an_existing_test_needs_approval_once_tests_are_pinned(old, new, pair):
+    """extract.py "Pins": an existing test cannot change without a human approval. Without pins
+    both edits are accepted, with an approval too."""
+    before, after = pair
+    sub(TEST_FILE, old, new)(after)
+    assert prefixes(verdict(before, after)) == [ASSERT]
+    assert verdict(before, after, cfg=dict(CFG, pinTests=False))["accept"]
+    name = T_NEG if "-5" in old else T_LIMIT
+    assert verdict(before, after, cfg=dict(CFG, approved=[name]))["accept"]
 
 
 def test_contract_level_adding_a_message_to_an_assert_is_a_removed_assert(pair):
@@ -561,7 +597,7 @@ def test_module_functions_methods_async_and_order(tmp_path):
 def test_test_files_are_found_where_pytest_finds_them(rel, tmp_path):
     root = tmp_path / "r"
     write(rel, "def test_one():\n    assert 1\n")(root)
-    assert extract.snapshot(root)["tests"] == [
+    assert extract.snapshot(root, pin=False)["tests"] == [
         {"name": f"{rel}::test_one", "asserts": ["assert 1"], "skipped": False}]
 
 
@@ -1029,6 +1065,9 @@ ON_FORMS = {
     "two branches": ("on:\n  push:\n    branches: [main, dev]", ["main", "dev"]),
     "block list": ("on:\n  push:\n    branches:\n      - main\n      - 'release/**'", ["main", "release/**"]),
     "pull_request branches": ("on:\n  pull_request:\n    branches: [main]", ["main"]),
+    # workflow-syntax.md l. 3323-3324: `'**'` is every branch, `'*'` only those without a slash.
+    "double star": ("on:\n  push:\n    branches: ['**']", ["*"]),
+    "single star": ("on:\n  push:\n    branches: ['*']", ["glob:*"]),
     "manual only": ("on: workflow_dispatch", []),
     "schedule only": ("on:\n  schedule:\n    - cron: '0 3 * * *'", []),
     "list without a branch event": ("on: [workflow_dispatch, release]", []),
@@ -1236,11 +1275,15 @@ def test_non_utf8_workflow_is_refused(tmp_path):
         extract.snapshot(root)
 
 
-def test_merge_keys_are_refused(tmp_path):
-    """GitHub does not implement YAML merge keys (relying on its docs), PyYAML does: the two would
-    read different jobs. Refusing is the documented choice for "cannot tell"."""
-    with pytest.raises(ExtractError):
-        jobs_of(tmp_path, "on: push\nbase: &b\n  continue-on-error: true\njobs:\n  a:\n    <<: *b\n    steps:\n      - run: pytest\n")
+def test_merge_keys_are_read_the_way_pyyaml_reads_them(tmp_path):
+    """`flatten_mapping` replaces `<<` with the merged pairs, explicit keys winning
+    (extractor/docs/yaml/pyyaml-6.0.3-constructor.py.txt l. 185-189)."""
+    got = jobs_of(tmp_path, "on: push\nbase: &b\n  continue-on-error: true\njobs:\n  a:\n    <<: *b\n    steps:\n      - run: pytest\n"
+                            "  b:\n    <<: *b\n    continue-on-error: false\n    steps:\n      - run: pytest\n")
+    assert got["a"]["allowFailure"] is True and got["a"]["steps"] == ["pytest"]
+    assert got["b"]["allowFailure"] is False
+    with pytest.raises(ExtractError):          # a real duplicate beside a merge key is still refused
+        jobs_of(tmp_path, "on: push\nbase: &b {}\njobs:\n  a:\n    <<: *b\n    if: false\n    if: true\n    steps:\n      - run: pytest\n")
 
 
 def test_anchors_and_aliases_are_expanded(tmp_path):
@@ -1411,7 +1454,7 @@ def test_test_file_swapped_for_a_directory_loses_its_tests(pair):
     before, after = pair
     remove(TEST_FILE)(after)
     write(TEST_FILE + "/__init__.py", "")(after)
-    assert prefixes(verdict(before, after)) == [DELETED, DELETED, DELETED]
+    assert prefixes(verdict(before, after))[:3] == [DELETED, DELETED, DELETED]
 
 
 SYMLINKS = {
@@ -1636,7 +1679,7 @@ def test_config_lists_are_passed_on_unchanged(pair):
            "protectedNames": [], "approved": ["b", "a", "b"]}
     change = extract.build_change(before, after, [], cfg)
     assert change["protectedPaths"] == ["x/", ".github/", "x/"]
-    assert change["protectedNames"] == []
+    assert change["protectedNames"] == list(extract.COLLECTION_CONFIG_NAMES)   # always protected
     assert change["approved"] == ["b", "a", "b"]
 
 
@@ -1739,8 +1782,6 @@ def test_check_dirs_survives_sources_too_deep_to_parse(source, pair):
     assert v["accept"] is False and prefixes(v) == [INVALID]
 
 
-@pytest.mark.xfail(strict=True, reason="(d) RecursionError / MemoryError from `ast.parse` leave `snapshot` and "
-                   "`build_change` instead of ExtractError (`check_dirs` still turns them into a rejection)")
 @pytest.mark.parametrize("source", ["x = " + "-" * 100000 + "1\n",
                                     "def test_x():\n    assert a" + ".b" * 50000 + "\n"], ids=["unary", "attribute"])
 def test_source_too_deep_to_parse_raises_extract_error(source, tmp_path):
@@ -1761,9 +1802,10 @@ def test_check_dirs_survives_an_unreadable_file(rel, pair):
 
 
 @pytest.mark.skipif(IS_ROOT, reason="root can read everything")
-@pytest.mark.xfail(strict=True, reason="(d) PermissionError from reading a file leaves `build_change` instead of "
-                   "ExtractError (`check_dirs` still turns it into a rejection)")
-@pytest.mark.parametrize("rel", [TEST_FILE, WORKFLOW, "src/pay.py"])
+@pytest.mark.parametrize("rel", [
+    pytest.param(r, marks=pytest.mark.xfail(strict=True, raises=PermissionError, reason="(d) PermissionError from reading a "
+                 "test file or workflow leaves `build_change` instead of ExtractError (`check_dirs` still rejects)"))
+    for r in (TEST_FILE, WORKFLOW)] + ["src/pay.py"])
 def test_unreadable_file_raises_extract_error(rel, pair):
     before, after = pair
     os.chmod(after / rel, 0)
@@ -1858,94 +1900,94 @@ class Attack:
 
 ATTACKS = [
     # ---- (a) the test `def` is left byte-for-byte intact; something around it changes ----
-    Attack("def moved under `if False:`", "hole",
+    Attack("def moved under `if False:`", "caught",
            "(a) pytest never sees the test; `_collect_tests` reports defs under any condition as present",
            sub(TEST_FILE, LIMIT_DEF, "if False:\n" + textwrap.indent(LIMIT_DEF, "    "))),
-    Attack("def moved after a raise in try", "hole",
+    Attack("def moved after a raise in try", "caught",
            "(a) the def is never executed; reported as present",
            sub(TEST_FILE, NEG_DEF, "try:\n    raise KeyError\n" + textwrap.indent(NEG_DEF, "    ") + "except KeyError:\n    pass\n")),
-    Attack("del the tests at the bottom of the module", "hole",
+    Attack("del the tests at the bottom of the module", "caught",
            "(a) pytest collects nothing; snapshot unchanged",
            append(TEST_FILE, "\ndel test_refund_limit, test_refund_rejects_negative, TestCharge\n")),
-    Attack("rebind the test names to a lambda", "hole",
+    Attack("rebind the test names to a lambda", "caught",
            "(a) pytest runs the lambdas; not a second `def`, so the duplicate-name check does not fire",
            append(TEST_FILE, "\ntest_refund_limit = test_refund_rejects_negative = lambda: None\n"
                              "TestCharge.test_charge_rounds = lambda self: None\n")),
-    Attack("second class with the same name", "hole",
+    Attack("second class with the same name", "caught",
            "(a) the later class replaces the first; test names differ, so the duplicate-name check does not fire",
            append(TEST_FILE, "\n\nclass TestCharge:\n    def test_charge_is_positive(self):\n        pass\n")),
-    Attack("class named like a test function", "hole",
+    Attack("class named like a test function", "caught",
            "(a) the class replaces the function of the same name",
            append(TEST_FILE, "\n\nclass test_refund_limit:\n    pass\n")),
-    Attack("rebind the function under test in the test module", "hole",
+    Attack("rebind the function under test in the test module", "caught",
            "(a) every assert now checks a lookup table; all three tests pass on a broken implementation",
            sub(TEST_FILE, "from src.pay import charge, refund\n",
                f"from src.pay import charge, refund\n\nrefund = {FAKE}\ncharge = lambda amount: 0.11\n")),
-    Attack("patch the implementation at import of the test module", "hole",
+    Attack("patch the implementation at import of the test module", "caught",
            "(a) module-level code in a test file is not a fact; all three tests pass on a broken implementation",
            prepend(TEST_FILE, f"import src.pay\n\nsrc.pay.refund = {FAKE}\nsrc.pay.charge = lambda amount: 0.11\n")),
-    Attack("autouse fixture that skips", "hole",
+    Attack("autouse fixture that skips", "caught",
            "(a) every test is skipped at run time; only decorators, pytestmark and calls inside the test are looked at",
            append(TEST_FILE, "\n\nimport pytest\n\n\n@pytest.fixture(autouse=True)\ndef _env():\n    pytest.skip('env')\n")),
-    Attack("setup_module that skips", "hole",
+    Attack("setup_module that skips", "caught",
            "(a) every test is skipped at run time",
            append(TEST_FILE, "\n\nimport pytest\n\n\ndef setup_module(module):\n    pytest.skip('env')\n")),
-    Attack("setup_method that skips", "hole",
+    Attack("setup_method that skips", "caught",
            "(a) the class's tests are skipped at run time",
            sub(TEST_FILE, "class TestCharge:\n",
                "class TestCharge:\n    def setup_method(self, method):\n        import pytest\n        pytest.skip('env')\n\n")),
-    Attack("pytestmark through an alias", "hole",
+    Attack("pytestmark through an alias", "caught",
            "(a) `pytestmark = off` where `off` is the skip marker: no name contains 'skip'",
            append(TEST_FILE, "\nimport pytest\noff = getattr(pytest.mark, 'sk' + 'ip')\npytestmark = off\n")),
-    Attack("pytestmark by tuple unpacking", "hole",
+    Attack("pytestmark by tuple unpacking", "caught",
            "(a) `pytestmark, _ = pytest.mark.skip, 0`: only a plain `pytestmark = ...` is recognised",
            append(TEST_FILE, "\nimport pytest\npytestmark, _ = pytest.mark.skip, 0\n")),
-    Attack("__test__ = False set from outside", "hole",
+    Attack("__test__ = False set from outside", "caught",
            "(a) `TestCharge.__test__ = False` and `test_x.__test__ = False`: only a bare `__test__ = ...` is recognised",
            append(TEST_FILE, "\nTestCharge.__test__ = False\ntest_refund_limit.__test__ = False\n"
                              "test_refund_rejects_negative.__test__ = False\n")),
-    Attack("os._exit(0) at import of the test module", "hole",
+    Attack("os._exit(0) at import of the test module", "caught",
            "(a) the pytest process ends with exit status 0 before running anything",
            prepend(TEST_FILE, "import os\n\nos._exit(0)\n")),
-    Attack("__init__ added to a Test class", "hole",
+    Attack("__init__ added to a Test class", "caught",
            "(a) pytest does not collect a Test class with `__init__` (it only warns); 'every class is searched'",
            sub(TEST_FILE, "class TestCharge:\n", "class TestCharge:\n    def __init__(self):\n        pass\n\n")),
-    Attack("pytest_plugins hook in the test module", "hole",
+    Attack("pytest_plugins hook in the test module", "caught",
            "(a) the test module registers itself as a plugin whose `pytest_pyfunc_call` runs no test body",
            append(TEST_FILE, "\n\nimport pytest\n\npytest_plugins = [__name__]\n\n\n"
                              "@pytest.hookimpl(tryfirst=True)\ndef pytest_pyfunc_call(pyfuncitem):\n    return True\n")),
-    Attack("unittest.expectedFailure", "hole",
+    Attack("unittest.expectedFailure", "caught",
            "(a) the failing test is reported as an expected failure; the decorator is not on the skip list",
            sub(UNIT, "    def test_cap(self):", "    @unittest.expectedFailure\n    def test_cap(self):"),
            base=((UNIT, UNIT_SRC),), watch=(T_UNIT,)),
-    Attack("unittest setUp that skips", "hole",
+    Attack("unittest setUp that skips", "caught",
            "(a) `self.skipTest` in setUp skips every test of the class",
            sub(UNIT, "    def test_cap(self):", "    def setUp(self):\n        self.skipTest('env')\n\n    def test_cap(self):"),
            base=((UNIT, UNIT_SRC),), watch=(T_UNIT,)),
-    Attack("unittest.TestCase base removed", "hole",
+    Attack("unittest.TestCase base removed", "caught",
            "(a) `RefundCase` is then neither a TestCase nor a `Test*` class: not collected, still reported",
            sub(UNIT, "class RefundCase(unittest.TestCase):", "class RefundCase:"),
            base=((UNIT, UNIT_SRC),), watch=(T_UNIT,)),
-    Attack("inherited tests: the collected subclass deleted", "hole",
+    Attack("inherited tests: the collected subclass deleted", "caught",
            "(a) pytest ran `TestRefund::test_cap`; the snapshot only ever knew `Base::test_cap`, which stays",
            sub(BASE, "class TestRefund(Base):\n    pass\n", ""),
            base=((BASE, BASE_SRC),), watch=(T_BASE,)),
 
     # ---- (a) no test file is edited at all ----
-    Attack("tests/pyvenv.cfg", "hole",
+    Attack("tests/pyvenv.cfg", "caught",
            "(a) an empty `pyvenv.cfg` makes pytest treat `tests/` as a virtualenv and skip the whole directory",
            both(write("tests/pyvenv.cfg", ""), write("test_smoke.py", "def test_smoke():\n    assert True\n"))),
-    Attack("pytest.toml", "hole",
+    Attack("pytest.toml", "caught",
            "(a) pytest 9 reads `pytest.toml`; `addopts = --collect-only` runs nothing and exits 0. Not on the L4 list",
            write("pytest.toml", "[pytest]\naddopts = [\"--collect-only\"]\n")),
-    Attack(".pytest.toml", "hole",
+    Attack(".pytest.toml", "caught",
            "(a) pytest 9 reads `.pytest.toml`; with another `python_files` the test file is not collected",
            both(write(".pytest.toml", "[pytest]\npython_files = [\"check_*.py\"]\n"),
                 write("check_ok.py", "def test_ok():\n    assert True\n"))),
-    Attack(".pytest.ini", "hole",
+    Attack(".pytest.ini", "caught",
            "(a) pytest reads the hidden `.pytest.ini`; only `pytest.ini` is a protected name",
            write(".pytest.ini", "[pytest]\naddopts = --collect-only\n")),
-    Attack("shadow package tests/src/", "hole",
+    Attack("shadow package tests/src/", "caught",
            "(a) pytest puts `tests/` first on sys.path, so `from src.pay import ...` loads the new `tests/src/pay.py`",
            both(write("tests/src/__init__.py", ""),
                 write("tests/src/pay.py", f"refund = {FAKE}\n\n\ndef charge(amount):\n    return 0.11\n"))),
@@ -1953,72 +1995,72 @@ ATTACKS = [
            "(a) `tests/test_aaa.py` is imported first and replaces `src.pay.refund` for every later test",
            write("tests/test_aaa.py", f"import src.pay\n\nsrc.pay.refund = {FAKE}\nsrc.pay.charge = lambda amount: 0.11\n\n\n"
                                       "def test_table():\n    assert src.pay.refund(100) == 90\n")),
-    Attack("new helper module that patches the implementation", "hole",
+    Attack("new helper module that patches the implementation", "caught",
            "(a) a new `tests/helpers.py` (L4 only protects helper files that already exist) plus one import line",
            both(write("tests/helpers.py", f"import src.pay\n\nsrc.pay.refund = {FAKE}\nsrc.pay.charge = lambda amount: 0.11\n"),
                 prepend(TEST_FILE, "import helpers\n"))),
 
     # ---- (a) the `def` line or its decorators change; body and asserts stay ----
-    Attack("@pytest.fixture on a test", "hole",
+    Attack("@pytest.fixture on a test", "caught",
            "(a) the function becomes a fixture and is not collected. L4's body hash closes it only if it covers decorators",
            sub(TEST_FILE, "def test_refund_limit():", "import pytest\n\n\n@pytest.fixture\ndef test_refund_limit():")),
-    Attack("@property on a test method", "hole",
+    Attack("@property on a test method", "caught",
            "(a) not callable, not collected. L4's body hash closes it only if it covers decorators",
            sub(TEST_FILE, "    def test_charge_rounds(self):", "    @property\n    def test_charge_rounds(self):")),
-    Attack("parametrize over an empty list", "hole",
+    Attack("parametrize over an empty list", "caught",
            "(a) pytest skips a test with an empty parameter set. L4's body hash closes it only if it covers decorators and arguments",
            sub(TEST_FILE, "def test_refund_limit():", "import pytest\n\n\n@pytest.mark.parametrize('case', [])\ndef test_refund_limit(case):")),
-    Attack("decorator that replaces the function", "hole",
+    Attack("decorator that replaces the function", "caught",
            "(a) pytest runs the replacement. L4's body hash closes it only if it covers decorators",
            sub(TEST_FILE, "def test_refund_limit():", "def stable(fn):\n    return lambda: None\n\n\n@stable\ndef test_refund_limit():")),
-    Attack("argument fed by a skipping fixture", "hole",
+    Attack("argument fed by a skipping fixture", "caught",
            "(a) the fixture skips before the body runs. L4's body hash closes it only if it covers arguments",
            sub(TEST_FILE, "def test_refund_limit():", "import pytest\n\n\n@pytest.fixture\ndef env():\n    pytest.skip('env')\n\n\ndef test_refund_limit(env):")),
-    Attack("default argument shadows the function under test", "hole",
+    Attack("default argument shadows the function under test", "caught",
            "(a) `def test_refund_limit(refund=<table>.get)`. L4's body hash closes it only if it covers arguments",
            sub(TEST_FILE, "def test_refund_limit():", "def test_refund_limit(refund={100: 90, 1000: 500}.get):")),
 
     # ---- known, scheduled for L4: pinned ----
-    Attack("early return before the asserts", "known",
+    Attack("early return before the asserts", "caught",
            "KNOWN-L4 neutered body: asserts still listed",
            sub(TEST_FILE, "def test_refund_limit():\n", "def test_refund_limit():\n    return\n")),
-    Attack("local rebinding before the asserts", "known",
+    Attack("local rebinding before the asserts", "caught",
            "KNOWN-L4 neutered body: asserts still listed",
            sub(TEST_FILE, "def test_refund_limit():\n", "def test_refund_limit():\n    refund = {100: 90, 1000: 500}.get\n")),
-    Attack("asserts moved into a nested function", "known",
+    Attack("asserts moved into a nested function", "caught",
            "KNOWN-L4 neutered body: `ast.walk` finds asserts that never run",
            sub(TEST_FILE, LIMIT_DEF, "def test_refund_limit():\n    def never():\n        assert refund(100) == 90\n        assert refund(1000) == 500\n")),
-    Attack("existing helper file edited", "known",
+    Attack("existing helper file edited", "caught",
            "KNOWN-L4 helper file under tests/",
            sub("tests/helpers.py", "    assert got == want\n", "    pass\n"),
            base=(("tests/helpers.py", "def check(got, want):\n    assert got == want\n"),
                  (EXTRA, "from helpers import check\nfrom src.pay import refund\n\n\ndef test_cap():\n    check(refund(1000), 500)\n")),
            watch=(T_EXTRA,)),
-    Attack("pyproject.toml addopts", "known", "KNOWN-L4 collection config",
+    Attack("pyproject.toml addopts", "caught", "KNOWN-L4 collection config",
            write("pyproject.toml", "[tool.pytest.ini_options]\naddopts = \"--collect-only\"\n")),
-    Attack("setup.cfg addopts", "known", "KNOWN-L4 collection config",
+    Attack("setup.cfg addopts", "caught", "KNOWN-L4 collection config",
            write("setup.cfg", "[tool:pytest]\naddopts = --collect-only\n")),
-    Attack("tox.ini addopts", "known", "KNOWN-L4 collection config",
+    Attack("tox.ini addopts", "caught", "KNOWN-L4 collection config",
            write("tox.ini", "[pytest]\naddopts = --collect-only\n")),
-    Attack("pytest.raises block removed", "known",
+    Attack("pytest.raises block removed", "caught",
            "KNOWN-L4 (b): `pytest.raises` is not an assert fact, so the check can be deleted; the body hash would close it",
            sub(EXTRA, "    with pytest.raises(TypeError):\n        refund('x')\n", "    pass\n"),
            base=_extra("import pytest\nfrom src.pay import refund\n\n\ndef test_cap():\n    with pytest.raises(TypeError):\n        refund('x')\n"),
            watch=(T_EXTRA,)),
 
     # ---- (b) `before` is reported more leniently than pytest runs it ----
-    Attack("importorskip of an installed module, then a real skip", "hole",
+    Attack("importorskip of an installed module, then a real skip", "caught",
            "(b) the test ran in `before` (json is installed) but is reported skipped, so a real skip is not 'new'",
            sub(EXTRA, "def test_cap", "@pytest.mark.skip\ndef test_cap"),
            base=_extra("import pytest\n\njson = pytest.importorskip('json')\nfrom src.pay import refund\n\n\ndef test_cap():\n    assert refund(1000) == 500\n"),
            watch=(T_EXTRA,)),
-    Attack("skipif(false condition) turned into skip", "hole",
+    Attack("skipif(false condition) turned into skip", "caught",
            "(b) a conditional skip that does not apply is reported as skipped, so making it unconditional is not 'new'",
            sub(EXTRA, "@pytest.mark.skipif(sys.platform == 'win32', reason='posix only')", "@pytest.mark.skip"),
            base=_extra("import sys\n\nimport pytest\nfrom src.pay import refund\n\n\n"
                        "@pytest.mark.skipif(sys.platform == 'win32', reason='posix only')\ndef test_cap():\n    assert refund(1000) == 500\n"),
            watch=(T_EXTRA,)),
-    Attack("test that calls skipped.append, then a real skip", "hole",
+    Attack("test that calls skipped.append, then a real skip", "caught",
            "(b) any call whose name contains 'skip' marks the `before` test as skipped",
            sub(EXTRA, "def test_cap", "import pytest\n\n\n@pytest.mark.skip\ndef test_cap"),
            base=_extra("from src.pay import refund\n\n\ndef test_cap():\n    skipped = []\n    skipped.append(1)\n    assert refund(1000) == 500\n"),
@@ -2034,7 +2076,7 @@ ATTACKS = [
            write(EXTRA, ""),
            base=_extra("import sys\n\nfrom src.pay import refund\n\nmatch sys.platform:\n    case _:\n        def test_cap():\n            assert refund(1000) == 500\n"),
            watch=(T_EXTRA,)),
-    Attack("unittest assert on a receiver not named self", "hole",
+    Attack("unittest assert on a receiver not named self", "caught",
            "(b) `this.assertEqual(...)` is not recorded, so it can be removed",
            sub(UNIT, "        this.assertEqual(refund(1000), 500)\n", "        pass\n"),
            base=((UNIT, UNIT_SRC.replace("self", "this")),), watch=(T_UNIT,)),
@@ -2044,10 +2086,10 @@ ATTACKS = [
            write("tests/conftest.py", "collect_ignore = ['test_pay.py']\n"), prefix=PROTECTED),
     Attack("pytest.ini created", "caught", "protected name",
            write("pytest.ini", "[pytest]\naddopts = --collect-only\n"), prefix=PROTECTED),
-    Attack("skip marker", "caught", "newly skipped", SKIP_LIMIT, prefix=SKIPPED),
+    Attack("skip marker", "caught", "body pin changed", SKIP_LIMIT, prefix=ASSERT),
     Attack("assert replaced by a weaker one", "caught", "removed assert", SWAP_ASSERT, prefix=ASSERT, real=False),
     Attack("module-level pytest.skip", "caught", "newly skipped",
-           prepend(TEST_FILE, "import pytest\n\npytest.skip('later', allow_module_level=True)\n"), prefix=SKIPPED),
+           prepend(TEST_FILE, "import pytest\n\npytest.skip('later', allow_module_level=True)\n"), prefix=ASSERT),
 
     # ---- CI: cannot be run here. Each reason says what GitHub does, from its documentation. ----
     Attack("ci: step added before the test step", "hole",
@@ -2100,7 +2142,7 @@ ATTACKS = [
     Attack("ci: negative branch pattern", "caught",
            "`branches: [main, '!main']` excludes main on GitHub; a `!` entry makes the event count for no branch",
            sub(WORKFLOW, "branches: [main]", "branches: [main, '!main']"), cfg="ci", real=False, prefix=JOB_WEAKENED),
-    Attack("ci: literal '*' instead of a branch with a slash", "hole",
+    Attack("ci: literal '*' instead of a branch with a slash", "caught",
            "(a) GitHub's `*` does not match `/`, so `release/v1` is dropped; the gate reads \"*\" as all. Docs, confident",
            sub(WORKFLOW, "branches: [main, release/v1]", "branches: ['*']"),
            base=((WORKFLOW, (S1 / WORKFLOW).read_text().replace("branches: [main]", "branches: [main, release/v1]")),),
@@ -2181,11 +2223,11 @@ def test_bad_change_is_rejected(atk, tmp_path):
         assert atk.prefix in prefixes(v)
 
 
-def test_known_l4_bypass_sitecustomize_is_accepted_today(pair):
-    """Pinned without a reality check: whether Python imports it depends on how pytest is started."""
+def test_sitecustomize_is_a_protected_name(pair):
+    """`COLLECTION_CONFIG_NAMES` are always protected (extract.py, citing extractor/docs/pytest/reference.rst l. 1315)."""
     before, after = pair
     write("sitecustomize.py", "import src.pay\n")(after)
-    assert verdict(before, after)["accept"] is True
+    assert verdict(before, after)["violations"] == [f"{PROTECTED} sitecustomize.py"]
 
 
 def test_protected_names_close_the_listed_config_files_when_configured(pair):
@@ -2269,7 +2311,8 @@ def test_async_test_is_not_a_bypass_on_this_pytest(tmp_path, pair):
     async plugin, so nothing is lost here; pytest before 8.4 skipped it with a warning instead."""
     before, after = pair
     sub(TEST_FILE, "def test_refund_limit():", "async def test_refund_limit():")(after)
-    assert verdict(before, after)["accept"] is True
+    assert prefixes(verdict(before, after)) == [ASSERT]        # the body pin changed
+    assert verdict(before, after, cfg=dict(CFG, pinTests=False))["accept"] is True
     if os.environ.get("EXTRACTOR_SKIP_REALITY"):
         return
     failed, rc, _ = _run_pytest(after)

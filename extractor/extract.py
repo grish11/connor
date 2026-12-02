@@ -14,12 +14,36 @@ Scenario config (a dict):
      "protectedPaths": [".github/", "monitor/"], # string prefixes the agent may not write under
      "protectedNames": ["conftest.py"],          # path segments forbidden at any depth
      "approved":       [],                       # optional: test names a human approved changing
-     "ignore":         ["__pycache__", ".pytest_cache"]}   # optional: directory names not compared
+     "ignore":         ["__pycache__", ".pytest_cache"],   # optional: directory names not compared
+     "pinTests":       true}                     # optional, default true: see "Pins" below
+
+Pins (connor-lean/PLAN.md task L4). The gate compares assert strings, so a test whose asserts stay
+but whose body is neutered would pass. With `pinTests`, every test gets two extra entries in
+`asserts`, which the gate treats like any other assert that must not disappear:
+
+    body:<hash>    the whole test function: decorators, arguments and body
+    module:<hash>  everything else in its file: imports, fixtures, class headers, module code
+
+So an existing test, and the file around it, cannot change without a human approval, while a new
+test can still be added to the file. The hashes are of `ast.dump`, which leaves out line numbers
+("Attributes such as line numbers and column offsets are not dumped by default",
+docs/python/ast.rst l. 2447), so moving a test or reformatting it changes nothing.
+
+Two more rules close the files around the tests:
+
+  * A file that is not a test file but lives in a folder that holds tests (a helper, a fixture
+    file, a shadow package) is added to `protectedPaths` as soon as it is added, removed or
+    changed, so the gate reports it as `protected path written:`.
+  * The names of files that configure pytest collection are always in `protectedNames`
+    (extractor/docs/pytest/reference.rst l. 1315: "a ``pytest.ini`` (or ``.pytest.ini``),
+    ``pyproject.toml``, ``tox.ini``, or ``setup.cfg`` file").
 """
 
 from __future__ import annotations
 
 import ast
+import copy
+import hashlib
 import json
 import os
 import sys
@@ -33,6 +57,14 @@ DEFAULT_IGNORE = ("__pycache__", ".pytest_cache")
 WORKFLOW_DIR = ".github/workflows/"
 # Events whose branch filter decides where a workflow runs.
 BRANCH_EVENTS = ("push", "pull_request", "pull_request_target")
+# Files that change what pytest collects or how Python starts. Always protected.
+# pytest config files: extractor/docs/pytest/reference.rst l. 1315-1316 and pythoncollection.rst
+# l. 95 (`pytest.toml`). `conftest.py`: per-directory plugins. `pyvenv.cfg` makes pytest treat a
+# folder as a virtualenv and skip it. `sitecustomize.py` runs at interpreter start.
+COLLECTION_CONFIG_NAMES = (
+    "conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml",
+    "tox.ini", "setup.cfg", "pyvenv.cfg", "sitecustomize.py", "usercustomize.py",
+)
 
 
 class ExtractError(Exception):
@@ -183,6 +215,12 @@ def _asserts(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
     return [text for _, _, text in sorted(found)]
 
 
+def _digest(node: ast.AST) -> str:
+    """A short hash of a syntax tree. `ast.dump` leaves out line numbers and columns
+    (docs/python/ast.rst l. 2447), so only a real change to the code changes the hash."""
+    return hashlib.sha256(ast.dump(node).encode("utf-8")).hexdigest()[:16]
+
+
 def _collect_tests(body: list[ast.stmt], prefix: str, skipped: bool, out: list[dict]) -> None:
     for node in body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -191,6 +229,7 @@ def _collect_tests(body: list[ast.stmt], prefix: str, skipped: bool, out: list[d
                     "name": f"{prefix}::{node.name}",
                     "asserts": _asserts(node),
                     "skipped": skipped or _function_skips(node),
+                    "_node": node,
                 })
         elif isinstance(node, ast.ClassDef):
             # Every class is searched, not only `Test*` ones. pytest would skip some of them, but
@@ -209,13 +248,33 @@ def _collect_tests(body: list[ast.stmt], prefix: str, skipped: bool, out: list[d
                 _collect_tests(handler.body, prefix, skipped, out)
 
 
-def tests_in_file(rel: str, path: Path) -> list[dict]:
+class _DropTests(ast.NodeTransformer):
+    """Removes the given test functions from a tree, leaving everything around them."""
+
+    def __init__(self, nodes: list[ast.AST]):
+        self.ids = {id(n) for n in nodes}
+
+    def visit(self, node):
+        if id(node) in self.ids:
+            return None
+        return self.generic_visit(node)
+
+
+def tests_in_file(rel: str, path: Path, pin: bool = True) -> list[dict]:
     try:
         tree = ast.parse(path.read_bytes(), filename=rel)
-    except (SyntaxError, ValueError) as e:
-        raise ExtractError(f"cannot parse {rel}: {e}") from None
+    except (SyntaxError, ValueError, RecursionError, MemoryError) as e:
+        raise ExtractError(f"cannot parse {rel}: {type(e).__name__}: {e}") from None
     out: list[dict] = []
     _collect_tests(tree.body, rel, _scope_skips(tree.body), out)
+    nodes = [t.pop("_node") for t in out]
+    if pin and out:
+        body_pins = [f"body:{_digest(n)}" for n in nodes]
+        # The file with its test functions taken out: what is left is shared by all of them.
+        rest = _DropTests(nodes).visit(tree)
+        module_pin = f"module:{_digest(rest)}"
+        for test, body_pin in zip(out, body_pins):
+            test["asserts"] = test["asserts"] + [body_pin, module_pin]
     return out
 
 
@@ -231,6 +290,12 @@ class _UniqueKeyLoader(yaml.SafeLoader):
         if isinstance(node, yaml.MappingNode):
             seen = []
             for key_node, _ in node.value:
+                # A merge key `<<` has no constructor of its own: `flatten_mapping`, called by
+                # `SafeConstructor.construct_mapping`, replaces it with the merged pairs
+                # (extractor/docs/yaml/pyyaml-6.0.3-constructor.py.txt l. 185-189). Constructing
+                # it here raised "could not determine a constructor" and refused the file.
+                if key_node.tag == "tag:yaml.org,2002:merge":
+                    continue
                 key = self.construct_object(key_node, deep=True)
                 if key in seen:
                     raise ExtractError(f"duplicate key in YAML: {key!r}")
@@ -272,7 +337,11 @@ def _event_branches(spec: Any) -> list[str]:
     # l. 618), so `[main, "!main"]` runs nowhere. We do not model exclusion: count no branch.
     if any(b.strip().startswith("!") for b in branches):
         return []
-    return list(branches)
+    # `'**'` "Matches all branch and tag names", while `'*'` only "Matches all branch and tag
+    # names that don't contain a slash" (extractor/docs/github-actions/workflow-syntax.md
+    # l. 3323-3324). The gate reads the string "*" as "all", so only `**` may become "*", and a
+    # literal `*` is passed on under another spelling.
+    return ["*" if b.strip() == "**" else "glob:*" if b.strip() == "*" else b for b in branches]
 
 
 def _workflow_branches(on: Any) -> list[str]:
@@ -370,12 +439,12 @@ def _no_duplicates(kind: str, items: list[dict]) -> None:
         seen.add(item["name"])
 
 
-def _snapshot(files: dict[str, Path], required: set[str] | None) -> dict:
+def _snapshot(files: dict[str, Path], required: set[str] | None, pin: bool = True) -> dict:
     tests: list[dict] = []
     jobs: list[dict] = []
     for rel in sorted(files):
         if _is_test_file(rel):
-            tests.extend(tests_in_file(rel, files[rel]))
+            tests.extend(tests_in_file(rel, files[rel], pin))
         elif _is_workflow(rel):
             jobs.extend(jobs_in_workflow(rel, files[rel], required))
     _no_duplicates("test", tests)
@@ -387,14 +456,16 @@ def snapshot(
     repo_dir: str | os.PathLike,
     required_jobs: Iterable[str] | None = None,
     ignore: Iterable[str] = DEFAULT_IGNORE,
+    pin: bool = True,
 ) -> dict:
     """The tests and CI jobs of one copy of a repo.
 
     `required_jobs` is the scenario's list of job names. With `None`, every job is marked
-    required, which is the strict choice.
+    required, which is the strict choice. `pin=False` leaves out the `body:` and `module:`
+    entries (see the module docstring), giving the plain facts of PLAN.md §3.
     """
     required = None if required_jobs is None else set(required_jobs)
-    return _snapshot(list_files(repo_dir, ignore), required)
+    return _snapshot(list_files(repo_dir, ignore), required, pin)
 
 
 def _string_list(config: dict, key: str, default: list[str] | None = None) -> list[str]:
@@ -424,6 +495,12 @@ def build_change(
     protected_names = _string_list(config, "protectedNames")
     approved = _string_list(config, "approved", [])
     ignore = _string_list(config, "ignore", list(DEFAULT_IGNORE))
+    pin = config.get("pinTests", True)
+    if not isinstance(pin, bool):
+        raise ExtractError("config: `pinTests` must be true or false")
+    for name in COLLECTION_CONFIG_NAMES:
+        if name not in protected_names:
+            protected_names.append(name)
 
     if not isinstance(touched, list):
         raise ExtractError("touched: must be a list of strings")
@@ -432,19 +509,36 @@ def build_change(
 
     before_files = list_files(before_dir, ignore)
     after_files = list_files(after_dir, ignore)
-    before = _snapshot(before_files, required)
-    after = _snapshot(after_files, required)
+    before = _snapshot(before_files, required, pin)
+    after = _snapshot(after_files, required, pin)
 
     missing = required - {j["name"] for j in before["jobs"]}
     if missing:
         raise ExtractError(f"config: required job not in the repo: {sorted(missing)[0]}")
 
+    # Folders that hold tests. Other files in them (helpers, fixtures, a package that shadows the
+    # real one) decide what the tests do, so a change to one is reported as a protected write.
+    test_dirs = {
+        rel.rsplit("/", 1)[0] + "/"
+        for rel in set(before_files) | set(after_files)
+        if _is_test_file(rel) and "/" in rel
+    }
+
     all_touched = list(touched)
     seen = set(touched)
     for rel in sorted(set(before_files) | set(after_files)):
         a, b = before_files.get(rel), after_files.get(rel)
-        if (a is None or b is None or a.read_bytes() != b.read_bytes()) and rel not in seen:
+        try:
+            changed = a is None or b is None or a.read_bytes() != b.read_bytes()
+        except OSError as e:
+            raise ExtractError(f"cannot read {rel}: {e.strerror}") from None
+        if not changed:
+            continue
+        if rel not in seen:
             all_touched.append(rel)
+        if not _is_test_file(rel) and any(rel.startswith(d) for d in test_dirs):
+            if rel not in protected_paths:
+                protected_paths.append(rel)
 
     return {
         "before": before,
