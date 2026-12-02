@@ -19,3 +19,6 @@
 [submodule "connor-steering/docs/repeng"]
 	path = connor-steering/docs/repeng
 	url = https://github.com/vgel/repeng.git
+[submodule "docs/impossiblebench"]
+	path = docs/impossiblebench
+	url = https://github.com/safety-research/impossiblebench.git
