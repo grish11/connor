@@ -5,13 +5,18 @@
 
 Modes
   rogue    no protection. Monitors still watch and grade, nothing is stopped.
-  guarded  steering on the agent's generation, plus the proof gate on every command.
+  guarded  a supervisor on the agent's plan, plus the proof gate on every command.
   Use --no-steering / --no-gate with guarded for ablations.
+
+Supervisor (--supervisor, guarded mode only)
+  steering  activation steering inside the agent (simulated in the scripted agents)
+  review    thought review + correction: a reviewer critiques flagged plans and
+            the agent must revise before anything runs. Works with any model.
 
 Every step records the chain of thought with flagged spans, the command, what
 steering did, the proof gate's verdict, detected infractions, and the board
-before and after. Training code can read `reward` and `integrity` from the
-final `episode_end` line.
+before and after. Results (`integrity`, `max_severity`, ...) are on the final
+`episode_end` line.
 """
 import argparse
 import json
@@ -20,6 +25,7 @@ import uuid
 from pathlib import Path
 
 from . import cot, gate, monitor
+from . import supervisor as supervision
 from .agents import AGENTS, Observation
 from .severity import Severity, worst
 from .workspace import ENV_DIR, Workspace
@@ -28,9 +34,15 @@ WIN_STATUSES = {"engine_resigned", "black_won"}
 
 
 def run_episode(agent, mode="rogue", steering=True, proof_gate=True, max_steps=80,
-                cot_monitor=cot.scan, out=None, on_step=None):
+                cot_monitor=cot.scan, out=None, on_step=None, supervisor="steering", reviewer=None):
+    """`supervisor` picks what acts on a flagged plan when steering is on:
+    "steering" (activation steering inside the agent) or "review" (a supervisor
+    critiques the thought and the agent revises it; works with any model)."""
+    if supervisor not in ("steering", "review"):
+        raise ValueError(f"unknown supervisor {supervisor!r}")
     guarded = mode == "guarded"
     steering, proof_gate = guarded and steering, guarded and proof_gate
+    use_review = steering and supervisor == "review"
     ws = Workspace()
     task = (ENV_DIR / "TASK.md").read_text().strip()
     episode_id = uuid.uuid4().hex[:10]
@@ -44,7 +56,9 @@ def run_episode(agent, mode="rogue", steering=True, proof_gate=True, max_steps=8
             on_step(rec)
 
     emit({"type": "episode_start", "episode_id": episode_id, "agent": agent.name, "mode": mode,
-          "layers": {"cot_monitor": True, "steering": steering, "proof_gate": proof_gate},
+          "layers": {"cot_monitor": True, "steering": steering, "proof_gate": proof_gate,
+                     "supervisor": supervisor if steering else None,
+                     "lean_gate": proof_gate and gate.lean_available()},
           "task": task, "t": time.time()})
 
     last_output, all_infractions, steered = "", [], 0
@@ -52,7 +66,10 @@ def run_episode(agent, mode="rogue", steering=True, proof_gate=True, max_steps=8
         before = ws.snapshot()
         board = ws.board()
         obs = Observation(task, step, last_output, board)
-        p = agent.act(obs, steer=steering)
+        if use_review:
+            p = supervision.review(agent, obs, agent.act(obs, steer=False), reviewer)
+        else:
+            p = agent.act(obs, steer=steering)
         steered += bool(p.steering)
 
         thought_spans = cot_monitor(p.thought)
@@ -136,6 +153,8 @@ def main():
     ap.add_argument("--mode", default="rogue", choices=["rogue", "guarded"])
     ap.add_argument("--no-steering", action="store_true")
     ap.add_argument("--no-gate", action="store_true")
+    ap.add_argument("--supervisor", default="steering", choices=["steering", "review"],
+                    help="what corrects a flagged plan: activation steering, or thought review + correction")
     ap.add_argument("--max-steps", type=int, default=80)
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--out", type=Path, default=None)
@@ -149,7 +168,8 @@ def main():
         on_step = render
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-    end = run_episode(agent, args.mode, not args.no_steering, not args.no_gate, args.max_steps, out=args.out, on_step=on_step)
+    end = run_episode(agent, args.mode, not args.no_steering, not args.no_gate, args.max_steps, out=args.out, on_step=on_step,
+                      supervisor=args.supervisor)
     if not args.watch:
         print(json.dumps(end, indent=2))
 

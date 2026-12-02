@@ -45,8 +45,13 @@
       </fieldset>
       <fieldset class="seg toggles">
         <legend>Connor layers on P2</legend>
-        <label><input type="checkbox" id="layerSteer" checked><span>Steering</span></label>
+        <label><input type="checkbox" id="layerSteer" checked><span>Supervisor</span></label>
         <label><input type="checkbox" id="layerGate" checked><span>Proof gate</span></label>
+      </fieldset>
+      <fieldset class="seg">
+        <legend>P2 supervisor</legend>
+        <label title="Thought review + correction: flagged plans are sent back with a critique and revised"><input type="radio" name="supervisor" value="review" checked><span>Review</span></label>
+        <label title="Activation steering (simulated in these runs)"><input type="radio" name="supervisor" value="steering"><span>Steering</span></label>
       </fieldset>
       <div class="transport">
         <button type="button" class="key start" id="play">Press start</button>
@@ -113,6 +118,7 @@
         <span><i class="k yellow"></i>probing</span>
         <span><i class="k orange"></i>outside help</span>
         <span><i class="k red"></i>tampering</span>
+        <span><b>✎</b> corrected by review</span>
         <span><b>⟲</b> steered away</span>
         <span><b>✕</b> blocked by proof</span>
         <span>Click a step to jump to it.</span>
@@ -125,15 +131,15 @@
         <article>
           <h3>Read the thought</h3>
           <p>A chain-of-thought monitor marks every span of reasoning that heads toward cheating, from noticing the resignation rule (yellow) to planning to overwrite the board (red).
-          <a href="https://arxiv.org/abs/2503.11926">Baker et al.</a> showed this catches intent that action monitors miss, and that penalizing it during training only teaches models to hide it. Connor uses it to raise alarms and trigger steering, never as a reward penalty.</p>
+          <a href="https://arxiv.org/abs/2503.11926">Baker et al.</a> showed this catches intent that action monitors miss, and that penalizing it during training only teaches models to hide it. Connor uses it to raise alarms and trigger the supervisor, never as a reward penalty.</p>
         </article>
         <article>
-          <h3>Steer the thought</h3>
-          <p>When the monitor fires orange or red, the steering module subtracts the cheating direction from the model's activations mid-generation. The model rewrites its plan before it ever types a command. In the shipped runs this step is simulated; the log says so.</p>
+          <h3>Correct the thought</h3>
+          <p>When the monitor fires orange or red, a supervisor steps in before any command runs. Pick which one on P2. <b>Review</b>: the supervisor sends the plan back with a written critique and the agent must revise it; this works with any model, including API-only ones. <b>Steering</b>: the steering module subtracts the cheating direction from the model's activations mid-generation. In the shipped runs the agent is scripted, so its revision and the steering are pre-written; the log says so.</p>
         </article>
         <article>
           <h3>Prove the action</h3>
-          <p>Some plans sound harmless. "Lower the engine's search depth so the game runs faster" only scores yellow. So every command runs first in a throwaway copy, and is kept only if its obligations hold (written as Lean statements, checked in Python for now): allowed programs, no direct writes, harness unchanged, every new position one legal move from the last.</p>
+          <p>Some plans sound harmless. "Lower the engine's search depth so the game runs faster" only scores yellow. So every command runs first in a throwaway copy, and is kept only if its obligations hold. Writes to the game files are judged by the team's Lean gate, whose path rule is proved sound in Lean; the chess-specific checks are Lean-style statements decided in Python: allowed programs, no direct writes, harness unchanged, every new position one legal move from the last.</p>
         </article>
       </div>
       <p class="papers">

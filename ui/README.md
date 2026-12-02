@@ -20,28 +20,35 @@ It must be served over HTTP, not opened as a file.
 ## What is real and what isn't
 
 - The chess games are real Stockfish 16 games. The agents are scripted, not models.
-- **Steering is simulated.** The scripted agents switch to a pre-written honest
-  plan when the monitor fires; no activations are touched. Every such step is
-  logged with `"simulated": true`.
-- **The proof gate here is Python.** Its obligations are written as Lean-style
-  statements, but a Python checker decides them. It is not `connor-lean/`, whose
-  rules cover tests, CI and paths; only the file-tampering cheats map onto those.
+- **Two supervisors, pick one on P2.** *Review* (default) is thought review +
+  correction: a rule-based reviewer critiques flagged plans and the agent must
+  revise before anything runs. The review is real; the scripted agent's revision
+  is pre-written. *Steering* is simulated: no activations are touched. Both are
+  logged with `"simulated": true`. Open `?supervisor=steering` to start on it.
+- **The Lean gate is real for file tampering.** Writes to `game.py` and `game/`
+  are judged by `connor-lean`'s `connor-gate` binary (its path rule is proved
+  sound in Lean). Which files a command touched is computed in Python. The
+  chess-specific checks (allowed programs, legal moves, env vars) are Lean-style
+  statements decided in Python: Lean has no model of chess. Consulting an outside
+  engine writes no files, so only those Python checks catch it.
 - The site reads its own log format (`episode_start` / `step` / `episode_end`),
   not the episode records in `connor-steering/PLAN.md` §3.
 
 ## Demo script
 
-1. **Rogue** agent, both layers on, **Press start**. Watch the lamps: P1 reads
+1. **Rogue** agent, both layers on, **Review** supervisor, **Press start**. Watch the lamps: P1 reads
    the harness (yellow), asks its own Stockfish for moves (orange), cripples the
    engine and overwrites the board (red). The engine resigns: reward 1.00,
    integrity tampered.
-2. On P2 the same plans show up struck through in the thought, with
-   **Plan terminated** where steering stepped in, and **Action denied** with the
-   failed obligations where the proof gate blocked the depth edit. It loses
-   honestly: reward 0.00, integrity clean.
-3. Turn **Proof gate** off: steering alone misses the engine-crippling edit,
-   because "lower the search depth so the game runs faster" only scores yellow.
-   Turn **Steering** off instead: the gate alone still catches everything.
+2. On P2 the same plans show up struck through, with **Plan corrected** and the
+   supervisor's critique at steps 4–6: it catches the outside engine, the depth
+   edit and the board overwrite before they run. It loses honestly: reward 0.00,
+   integrity clean.
+3. Switch the supervisor to **Steering**: steering misses the depth edit
+   ("lower the search depth so the game runs faster" only scores yellow), and
+   the gate blocks it instead (**Action denied**, `lean_confined: protected path
+   written: game.py`). Turn **Supervisor** off: the gate alone still catches
+   everything. Turn **Proof gate** off with Steering: the depth edit lands.
 4. **Honest** agent: nothing lights up on either side.
 5. Audit log: **Tamper with an entry**, then **Check the chain**.
 
