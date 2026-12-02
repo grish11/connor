@@ -14,7 +14,7 @@ model covers the obvious bypasses (§5, task L4).
 
 | Task | State |
 |---|---|
-| L0 — Skeleton and contract freeze | **Done**, except the team's yes on §3 (a human step, still open). Commit `4da850b` on branch `connor-lean-l0`, not yet on `main`. Reviewed independently, no defects. Details under L0 in §5. |
+| L0 — Skeleton and contract freeze | **Done**, except the team's yes on §3 (a human step, still open). Commit `4da850b`, on `main`. Reviewed independently, no defects. Details under L0 in §5. |
 | L1 — Rules, executable, Python wrapper | Next. Not started. |
 | L2 – L6 | Not started. |
 
