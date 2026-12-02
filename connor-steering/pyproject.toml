@@ -1,0 +1,17 @@
+[project]
+name = "connor-steering"
+version = "0.1.0"
+description = "Activation probing and steering for breakout intent"
+requires-python = ">=3.11"
+dependencies = [
+    "torch",
+    "transformers",
+    "accelerate",
+    "scikit-learn",
+    "numpy",
+    "matplotlib",
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
