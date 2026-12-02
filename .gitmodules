@@ -7,3 +7,15 @@
 [submodule "connor-lean/docs/theorem_proving_in_lean4"]
 	path = connor-lean/docs/theorem_proving_in_lean4
 	url = https://github.com/leanprover/theorem_proving_in_lean4.git
+[submodule "connor-steering/docs/CAA"]
+	path = connor-steering/docs/CAA
+	url = https://github.com/nrimsky/CAA.git
+[submodule "connor-steering/docs/deception-detection"]
+	path = connor-steering/docs/deception-detection
+	url = https://github.com/ApolloResearch/deception-detection.git
+[submodule "connor-steering/docs/refusal_direction"]
+	path = connor-steering/docs/refusal_direction
+	url = https://github.com/andyrdt/refusal_direction.git
+[submodule "connor-steering/docs/repeng"]
+	path = connor-steering/docs/repeng
+	url = https://github.com/vgel/repeng.git
