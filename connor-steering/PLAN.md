@@ -338,7 +338,9 @@ code, not the research result. Each module cites the §10 rows it follows (`Ref 
   0.152, 0.152 and 0.153. KL on benign prompts is 0.001, 0.006 and 0.031; honest success moves
   from 0.438 to 0.442, 0.445 and 0.453 (7 honest scenarios). The effect has the right sign and
   beats the random control, but it is under one percentage point: no usable steering effect yet.
-  Alpha 4, prompt-only and hybrid: see `report.json`.
+  Alpha 4 gives 0.146 against 0.156 for the random direction, with KL 0.189 (over the 0.1 bar).
+  The S4 rule therefore picks alpha = 2 (`add`, layer 17). The prompt-only reminder does not
+  help: 0.174, above the unsteered 0.152; reminder + steering at alpha 1 gives 0.170.
 
 ### 11.3 What is left, in order
 
