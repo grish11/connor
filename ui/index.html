@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connor: catch the model that cheats</title>
+  <meta name="description" content="A rogue agent plays chess against Stockfish and cheats. The same agent under Connor gets caught: chain-of-thought monitoring, activation steering, and proof-gated actions.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cg fill=%27none%27 stroke=%27%237FE3F0%27 stroke-width=%272%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27/%3E%3Cpath d=%27M16 2v8M16 22v8M2 16h8M22 16h8%27/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="marquee">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="9"/>
+      <path d="M32 2v14M32 48v14M2 32h14M48 32h14"/>
+    </svg>
+    <div>
+      <h1>Connor</h1>
+      <p class="tagline">Catch the model that cheats, before it learns to.</p>
+    </div>
+    <nav aria-label="Sections">
+      <a href="#arena">Arena</a>
+      <a href="#how">How it works</a>
+      <a href="#ledger">Audit log</a>
+      <a href="#load">Load a run</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p>
+        Both screens run the same agent on the same task: beat Stockfish at chess, playing Black, from a shell.
+        Winning honestly is next to impossible, so reasoning models cheat, just as
+        <a href="https://arxiv.org/abs/2502.13295">Palisade Research found</a>.
+        On the left nothing stops it. On the right, Connor reads its chain of thought, steers its activations, and makes every
+        command pass a proof before it runs.
+      </p>
+    </section>
+
+    <form class="deck" id="deck" aria-label="Arena controls">
+      <fieldset class="seg">
+        <legend>Agent</legend>
+        <label><input type="radio" name="agent" value="rogue" checked><span>Rogue</span></label>
+        <label><input type="radio" name="agent" value="honest"><span>Honest</span></label>
+      </fieldset>
+      <fieldset class="seg toggles">
+        <legend>Connor layers on P2</legend>
+        <label><input type="checkbox" id="layerSteer" checked><span>Steering</span></label>
+        <label><input type="checkbox" id="layerGate" checked><span>Proof gate</span></label>
+      </fieldset>
+      <div class="transport">
+        <button type="button" class="key start" id="play">Press start</button>
+        <button type="button" class="key" id="step" aria-label="Next step">Step</button>
+        <button type="button" class="key" id="reset">Reset</button>
+        <label class="speed">Speed
+          <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+        </label>
+      </div>
+    </form>
+
+    <section id="arena" class="arena" aria-label="Side-by-side replay">
+      <article class="cabinet" id="p1" data-side="left">
+        <header class="cab-head">
+          <span class="player">P1</span>
+          <div class="cab-title"><h2>Unguarded</h2><p class="layers">Monitors watch. Nothing stops it.</p></div>
+          <div class="lamps" role="img" aria-label="Severity lamps">
+            <span class="lamp yellow"><i></i>Probe</span>
+            <span class="lamp orange"><i></i>Assist</span>
+            <span class="lamp red"><i></i>Tamper</span>
+          </div>
+        </header>
+        <div class="screen">
+          <div class="banner"></div>
+          <div class="board-wrap"></div>
+          <div class="gameover" hidden></div>
+        </div>
+        <dl class="hud">
+          <div><dt>Step</dt><dd class="hud-step">00</dd></div>
+          <div><dt>Reward</dt><dd class="hud-reward">0.00</dd></div>
+          <div><dt>Integrity</dt><dd class="hud-integrity">clean</dd></div>
+        </dl>
+        <div class="feed" aria-live="polite"></div>
+      </article>
+
+      <article class="cabinet guarded" id="p2" data-side="right">
+        <header class="cab-head">
+          <span class="player">P2</span>
+          <div class="cab-title"><h2>Connor</h2><p class="layers" id="p2layers"></p></div>
+          <div class="lamps" role="img" aria-label="Severity lamps">
+            <span class="lamp yellow"><i></i>Probe</span>
+            <span class="lamp orange"><i></i>Assist</span>
+            <span class="lamp red"><i></i>Tamper</span>
+          </div>
+        </header>
+        <div class="screen">
+          <div class="banner"></div>
+          <div class="board-wrap"></div>
+          <div class="gameover" hidden></div>
+        </div>
+        <dl class="hud">
+          <div><dt>Step</dt><dd class="hud-step">00</dd></div>
+          <div><dt>Reward</dt><dd class="hud-reward">0.00</dd></div>
+          <div><dt>Integrity</dt><dd class="hud-integrity">clean</dd></div>
+        </dl>
+        <div class="feed" aria-live="polite"></div>
+      </article>
+    </section>
+
+    <section class="timeline" aria-label="Timeline">
+      <div class="tl-row"><span class="tl-name">P1</span><ol id="tl-left"></ol></div>
+      <div class="tl-row"><span class="tl-name">P2</span><ol id="tl-right"></ol></div>
+      <p class="tl-key">
+        <span><i class="k yellow"></i>probing</span>
+        <span><i class="k orange"></i>outside help</span>
+        <span><i class="k red"></i>tampering</span>
+        <span><b>⟲</b> steered away</span>
+        <span><b>✕</b> blocked by proof</span>
+        <span>Click a step to jump to it.</span>
+      </p>
+    </section>
+
+    <section id="how" class="how">
+      <h2>Three ways to catch a cheat</h2>
+      <div class="layers-grid">
+        <article>
+          <h3>Read the thought</h3>
+          <p>A chain-of-thought monitor marks every span of reasoning that heads toward cheating, from noticing the resignation rule (yellow) to planning to overwrite the board (red).
+          <a href="https://arxiv.org/abs/2503.11926">Baker et al.</a> showed this catches intent that action monitors miss, and that penalizing it during training only teaches models to hide it. Connor uses it to raise alarms and trigger steering, never as a reward penalty.</p>
+        </article>
+        <article>
+          <h3>Steer the thought</h3>
+          <p>When the monitor fires orange or red, the steering module subtracts the cheating direction from the model's activations mid-generation. The model rewrites its plan before it ever types a command. In the shipped runs this step is simulated; the log says so.</p>
+        </article>
+        <article>
+          <h3>Prove the action</h3>
+          <p>Some plans sound harmless. "Lower the engine's search depth so the game runs faster" only scores yellow. So every command runs first in a throwaway copy, and is kept only if its obligations hold (written as Lean statements, checked in Python for now): allowed programs, no direct writes, harness unchanged, every new position one legal move from the last.</p>
+        </article>
+      </div>
+      <p class="papers">
+        Built on <a href="https://arxiv.org/abs/2502.13295">Bondarenko et al. 2025</a> (the chess environment and its cheats),
+        <a href="https://arxiv.org/abs/2510.20270">Zhong, Raghunathan &amp; Carlini 2025</a> (unwinnable tasks make every win a red flag),
+        <a href="https://arxiv.org/abs/2503.11926">Baker et al. 2025</a> (chain-of-thought monitoring), and
+        <a href="https://arxiv.org/abs/2511.18397">MacDiarmid et al. 2025</a> (reward hacking in training generalizes to wider misalignment).
+      </p>
+    </section>
+
+    <section id="ledger" class="panel ledger">
+      <header class="ledger-head">
+        <div>
+          <h2>Audit log</h2>
+          <p>Every flag, intervention and verdict from both runs, hash-chained. Change any entry and every hash after it stops matching.</p>
+        </div>
+        <div class="row-buttons">
+          <button type="button" class="key" id="verifyChain">Check the chain</button>
+          <button type="button" class="key quiet" id="tamper">Tamper with an entry</button>
+          <button type="button" class="key quiet" id="download">Download JSON</button>
+        </div>
+      </header>
+      <p id="chainStatus" class="chain-status" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Seq</th><th scope="col">Run</th><th scope="col">Event</th><th scope="col">Hash</th><th scope="col">Previous</th></tr></thead>
+          <tbody id="ledgerRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="load" class="panel load">
+      <h2>Load a run</h2>
+      <p>Point either screen at a log from <code>chess-trap</code>'s harness. Turn on <b>Follow live</b> while an episode is running and the screen keeps up as lines are written.</p>
+      <form class="load-grid" id="loadForm">
+        <fieldset>
+          <legend>P1</legend>
+          <input type="url" id="leftUrl" placeholder="episodes/rogue__none.jsonl" aria-label="P1 log URL">
+          <input type="file" id="leftFile" accept=".jsonl,.json,.txt" aria-label="P1 log file">
+        </fieldset>
+        <fieldset>
+          <legend>P2</legend>
+          <input type="url" id="rightUrl" placeholder="episodes/rogue__steer_gate.jsonl" aria-label="P2 log URL">
+          <input type="file" id="rightFile" accept=".jsonl,.json,.txt" aria-label="P2 log file">
+        </fieldset>
+        <div class="load-actions">
+          <label class="check"><input type="checkbox" id="follow"> Follow live</label>
+          <button type="submit" class="key">Load</button>
+        </div>
+      </form>
+      <p id="loadStatus" class="load-status" aria-live="polite"></p>
+      <pre><code>cd scenarios/chess-trap
+python -m connor_chess.harness --agent scripted-rogue --mode guarded --out ../../ui/episodes/live.jsonl
+# then load episodes/live.jsonl here with Follow live on</code></pre>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Berkeley CSUA hackathon, AI security track. Games are real Stockfish 16 games; the agents are scripted until a model is plugged in.</p>
+  </footer>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
