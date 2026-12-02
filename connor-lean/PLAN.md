@@ -466,6 +466,14 @@ exists. Without a built binary every check then comes back `invalid input: gate 
   skipping the kernel, overriding `#print axioms`, `implemented_by` on `accept`) and are closed
   by steps 2 and 3 as they are now.
 
+**Second mutation run (14 theorems, 81 mutations):** 70 caught, 5 correct passes, 6 misses, none
+of which can happen by accident. `tests/test_check_sh.py` keeps 11 of the mutations as tests
+(12 passed). Not caught, all deliberate: an unchecked theorem in a library added outside
+`Connor/` (caught by `./check.sh --fresh`), a `@[command_elab]` attribute that replaces
+`#print axioms`, and a `local notation` that makes a statement vacuous while its text is
+unchanged. A wider grep and a re-check of every built module close these; the tested patch is
+not applied yet. `./check.sh --fresh` took about 9 minutes on a busy machine.
+
 **What `check.sh` still does not show**, and cannot:
 
 - That the statements say what we mean. A theorem weakened to `True` under the same name passes.

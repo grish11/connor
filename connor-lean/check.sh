@@ -8,7 +8,7 @@
 #      re-checks each of our modules (`leanchecker`).
 #      The axiom report is written to proofs/axioms.txt, and only when everything passed.
 #
-# `./check.sh --fresh` also re-checks every imported module of Lean itself (about a minute).
+# `./check.sh --fresh` also re-checks every imported module of Lean itself (several minutes).
 #
 # Exit code 0 means all three hold. Anything else is a failure, with the reason on stderr.
 #
