@@ -17,6 +17,20 @@ python3 -m http.server 8000
 No build step, no network needed (fonts are bundled in `fonts/`, OFL licensed).
 It must be served over HTTP, not opened as a file.
 
+## Deploy on Vercel
+
+The repo root has `vercel.json` (serves `ui/` as a static site, no build step)
+and `.vercelignore` (uploads only `ui/`).
+
+- **Dashboard:** Add New → Project → import `grish11/connor` → leave every
+  setting as is (Framework Preset "Other", Root Directory `./`) → Deploy.
+- **CLI:** from the repo root, `npx vercel` for a preview, `npx vercel --prod`
+  for production.
+
+Open `/?supervisor=steering` to start on the steering supervisor. The deployed
+site only replays the recorded logs in `episodes/`; "Load a run" still works
+with a file from your computer or any URL that allows cross-origin requests.
+
 ## What is real and what isn't
 
 - The chess games are real Stockfish 16 games. The agents are scripted, not models.
