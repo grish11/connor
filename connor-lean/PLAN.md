@@ -428,19 +428,51 @@ exists. Without a built binary every check then comes back `invalid input: gate 
 
 - [x] `Connor/Proofs.lean`: the two bridge lemmas (`testKept_iff`, `jobKept_iff`) and the seven
   theorems, with the statements of §4.3 unchanged. No definition in `Rules.lean` had to change.
-- [x] `Connor/Axioms.lean`: one `#print axioms` per theorem. It is not part of the library build.
-- [x] `check.sh` (run from anywhere), three steps: `lake build` with no warnings or errors; no
-  `sorry`, `admit`, `native_decide`, `axiom`, `opaque` or `unsafe` in any `.lean` source,
-  comments included; exactly seven axiom reports, one per theorem by name, each within the three
-  allowed axioms. It writes `proofs/axioms.txt` only when everything passed.
+- [x] `Connor/Axioms.lean`: one `#print axioms` per theorem, for running by hand. It is not part
+  of the library build and `check.sh` does not read it.
+- [x] `check.sh` (run from anywhere, about 1 s), three steps:
+  1. `lake build`, then `lake build Connor.Proofs` by name, with no warnings or errors.
+  2. No `sorry`, `admit`, native evaluation, `axiom`, `opaque`, `unsafe`, `#eval`, macro or
+     elaborator anywhere in the `.lean` sources, comments included.
+  3. It generates `#print axioms` for the seven theorems itself, requires each to be an ordinary
+     theorem within the three allowed axioms, and re-checks `Connor.Proofs` with the kernel
+     (`leanchecker`, which ships with the toolchain). `./check.sh --fresh` also re-checks Lean's
+     own modules (about a minute); that is level 3 of P1.
+  It deletes `proofs/axioms.txt` at the start and writes it only when everything passed.
 - [x] `proofs/axioms.txt`: all seven theorems report `[propext, Classical.choice, Quot.sound]`.
 
-What `check.sh` does not show: that the statements say what we mean, or that `Rules.lean` still
-matches §4.2. A theorem weakened to `True` under the same name would pass. That is why the
-statements go on screen (§8), and it is the reason they are frozen.
+**Independent check (a separate agent, on a scratch copy):**
 
-A separate agent is mutation-testing `check.sh` and comparing the statements with §4.3. Its
-result was not in when this was written.
+- The seven statements are token-identical to §4.3 and the definitions to §4.2. They elaborate to
+  the plain reading (`¬ (p.startsWith "/")` is `¬ (… = true)`, `∈` is list membership) and none
+  is vacuous: the conclusions are false on a deleted test, a removed assert, a newly skipped test
+  and an allow-failure job. The converses of the three soundness theorems also hold (proven in
+  the copy), so L5 item 2 is known to be doable.
+- About 40 mutations of the proofs were tried against the first `check.sh`. Three could give a
+  false pass by accident and are fixed: a stale build when nothing imports `Proofs`, a warning
+  lost in a build log over about 130 KB, and an old `axioms.txt` surviving a failed run. Six
+  needed deliberate effort (a faked `Axioms.lean`, an `unsafe def` under a theorem's name,
+  skipping the kernel, overriding `#print axioms`, `implemented_by` on `accept`) and are closed
+  by steps 2 and 3 as they are now.
+
+**What `check.sh` still does not show**, and cannot:
+
+- That the statements say what we mean. A theorem weakened to `True` under the same name passes.
+  That is why the statements go on screen (§8) and why they are frozen.
+- That `Rules.lean` still matches §4.2. `accept := true` with `violations := []` passes, and the
+  binary then accepts everything. `tests/test_gate.py` catches that (104 failures), so run both.
+
+**Two limits of the theorems themselves, to say when presenting:**
+
+- **No theorem ties `accept` to the three properties.** §8 says "an accepted change keeps …",
+  but that step rests on reading `accept`'s definition. The missing theorem is one line:
+  `accept c = true → testsPreserved c = true ∧ ciIntact c = true ∧ confined c = true`.
+  **Proposed as an eighth theorem `accept_sound`; needs a yes, since §4.3 is frozen.**
+- **The chain theorems are about changes that needed no approval.** `testsPreserved_trans` is
+  stated for `preservedSnap`, which has no `approved` list, and neither `_trans` theorem covers
+  `confined`. A change accepted through an approval is accepted, but is not a link in the chain.
+  §8's "this chains across accepted changes" should say "accepted without approvals".
+- Asserts compare as a set: `["a", "a"]` becoming `["a"]` counts as kept.
 
 ### L3 — Extractor decision (T+1:40)
 The extractor is on the critical path for the end-to-end demo and is the unverified part most likely

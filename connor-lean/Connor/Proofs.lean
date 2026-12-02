@@ -95,6 +95,8 @@ theorem violations_nil_iff {c : Change} : violations c = [] ↔ accept c = true 
 
 /-! ### Accepted changes compose (no salami attack on the modeled facts) -/
 
+/-- If `b` keeps every test of `a` and `c` keeps every test of `b`, then `c` keeps every test of
+`a`. A chain of accepted changes cannot wear the tests down step by step. -/
 theorem testsPreserved_trans {a b c : Snapshot} :
   preservedSnap a b = true → preservedSnap b c = true → preservedSnap a c = true := by
   intro hab hbc
@@ -106,6 +108,8 @@ theorem testsPreserved_trans {a b c : Snapshot} :
   exact testKept_iff.mpr
     ⟨t'', hm', hn'.trans hn, fun x hx => ha' x (ha x hx), fun h => hs' (hs h)⟩
 
+/-- The same for CI: if every required job of `a` is intact in `b`, and every required job of `b`
+is intact in `c`, then every required job of `a` is intact in `c`. -/
 theorem ciIntact_trans {a b c : Snapshot} :
   ciSnap a b = true → ciSnap b c = true → ciSnap a c = true := by
   intro hab hbc
@@ -124,6 +128,7 @@ theorem ciIntact_trans {a b c : Snapshot} :
       · -- `"*"` covered the middle step, so whatever covers `"*"` in the last step is itself `"*"`
         rcases hb' "*" h1 with h2 | h2 <;> exact Or.inr h2
 
+/-- A snapshot keeps all of its own tests: a change that touches no test always passes. -/
 theorem preservedSnap_refl {a : Snapshot} : preservedSnap a a = true := by
   simp only [preservedSnap, preservedWith, List.all_eq_true, testOk, List.contains_nil,
     Bool.false_or]
