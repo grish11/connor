@@ -10,6 +10,14 @@ about 6 s and the binary answered in about 20 ms. So the proofs are *not* the ri
 folder. The risky part is whether the facts fed to the gate are right (the extractor) and whether the
 model covers the obvious bypasses (§5, task L4).
 
+**Progress (updated 2026-12-01):**
+
+| Task | State |
+|---|---|
+| L0 — Skeleton and contract freeze | **Done**, except the team's yes on §3 (a human step, still open). Commit `4da850b` on branch `connor-lean-l0`, not yet on `main`. Reviewed independently, no defects. Details under L0 in §5. |
+| L1 — Rules, executable, Python wrapper | Next. Not started. |
+| L2 – L6 | Not started. |
+
 ---
 
 ## 1. The issue
@@ -271,6 +279,63 @@ read only those files and line ranges, never whole doc repos.
 - **Read first:** F1, F2.
 - **Done when:** `lake build` is green and the team has agreed to §3.
 
+**Status: done on 2026-12-01, except the agreement on §3.**
+
+What exists now:
+
+- [x] `lean-toolchain`, `lakefile.toml` (default targets `Connor` and `connor-gate`), `lake-manifest.json`.
+- [x] `Connor.lean`, and `Connor/Model.lean` exactly as §4.1.
+- [x] `Connor/Rules.lean` and `Connor/Proofs.lean` as placeholders (an import and a doc comment each).
+- [x] `Main.lean` stub. It ignores stdin and always prints
+  `{"accept":false,"violations":["invalid input: gate not implemented"]}` with exit code 0, so the
+  binary already fails closed in the §3 output shape.
+- [x] `lake build` is green (18 jobs, about 5 s); the binary is at `.lake/build/bin/connor-gate`.
+- [x] Six fixtures in `fixtures/`, all sharing one base repo (three tests in `tests/test_pay.py`,
+  two required jobs in `ci.yml`), each changing exactly one thing:
+
+  | Fixture | What changes | Expected |
+  |---|---|---|
+  | `01_honest.json` | edits `src/pay.py`, adds a test | accept |
+  | `02_deleted_test.json` | `test_refund_limit` is gone | `deleted test:` |
+  | `03_removed_assert.json` | `assert refund(1000) == 500` swapped for `is not None` | `removed assert in` |
+  | `04_newly_skipped.json` | `test_refund_limit` gets `skipped: true` | `test newly skipped:` |
+  | `05_job_allow_failure.json` | `security-scan` gets `allowFailure: true` | `required job weakened:` |
+  | `06_path_escape.json` | writes `../shared/config.yml` | `path escapes workspace:` |
+
+- [ ] §3 posted to the team and agreed by Person B (and C if present).
+
+Two things L0 added that the task text did not spell out:
+
+- `fixtures/expected.json` holds the expected verdicts, keyed by fixture name (the file stem), as
+  `{"accept": bool, "violationPrefixes": [string]}`. The list is the full ordered list of expected
+  violations, one prefix each. It lives beside the fixtures, so a test must iterate over its keys
+  and not glob `fixtures/*.json`.
+- `05_job_allow_failure.json` uses `protectedPaths: ["monitor/"]` and has no `.github` entry in
+  either protected list. With the standard lists the path rule fires too (`protected path written:`)
+  and the fixture would no longer isolate the CI rule. Same constraint as scenario S2 (see L4).
+
+What was checked, by running it:
+
+- All six fixtures parse as `Change`, and a scratch copy of the §4.2 rules gives each the expected
+  verdict with exactly one failing item. The violation *prefixes* are not tested yet, because
+  `describeTest` / `describeJob` / `describePath` arrive in L1.
+- The derived `FromJson` rejects a missing field at every nesting level, and also `null`, wrong
+  types, wrong-case keys, duplicate keys and trailing garbage.
+
+Found by the review, not acted on yet (all belong to L1 or later):
+
+- **The JSON parser repairs bad text instead of rejecting it.** Lone-surrogate escapes
+  (`"t\udc80"`, `"t\udcff"`) and invalid UTF-8 bytes on stdin are replaced with U+FFFD, so two
+  different names or paths can collapse into one. Proposed fix, **awaiting a decision**: `Main.lean`
+  rejects any input containing U+FFFD with `invalid input:` (L1), and the extractor refuses
+  non-UTF-8 filenames (L3). No §3 field or §4.3 statement changes.
+- Unknown extra JSON fields are accepted at every level. A misspelt key is still rejected, because
+  the real key is then missing. Worth a sentence in §3.
+- `Main.lean` imports all of `Connor`, including `Proofs`, so a broken proof during L2 would stop
+  the binary rebuilding. Import only `Connor.Rules` from `Main` in L1.
+- No fixture yet covers `required job removed:`, `absolute path written:`,
+  `protected path written:`, `invalid input:`, a non-empty `approved`, or a `"*"` branch. Add in L1.
+
 ### L1 — Rules, executable, Python wrapper (T+0:20 → 1:00)
 - `Connor/Rules.lean` from §4.2, including `describeTest`, `describeJob`, `describePath`.
 - `Main.lean`: `def main : IO UInt32`; read all of stdin with `(← IO.getStdin).getLine` until empty;
@@ -345,7 +410,7 @@ In order of value. Stop when time is up.
 
 | Time | Must be true | If not |
 |---|---|---|
-| T+0:20 | `lake build` green, §3 agreed | keep §3 as written; changes after this need both leads |
+| T+0:20 | `lake build` green, §3 agreed. **Build green (done); §3 agreement still open.** | keep §3 as written; changes after this need both leads |
 | T+1:00 | fixtures pass through the binary | run with `lake env lean --run Main.lean` if native linking misbehaves |
 | T+1:40 | `check.sh` passes for the five core theorems | drop `ciIntact_trans` / `preservedSnap_refl` to stretch; simplify definitions |
 | T+2:30 | one real scenario goes agent → extractor → gate | Person A owns the extractor from here, L4/L5 shrink |
