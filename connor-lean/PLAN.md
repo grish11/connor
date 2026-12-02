@@ -16,8 +16,9 @@ model covers the obvious bypasses (§5, task L4).
 |---|---|
 | L0 — Skeleton and contract freeze | **Done**, except the team's yes on §3 (a human step, still open). Commit `4da850b`, on `main`. Reviewed independently, no defects. Details under L0 in §5. |
 | L1 — Rules, executable, Python wrapper | **Done** on 2026-12-01, commit `2671483` on `main`. 13 fixtures pass; `tests/test_gate.py`: 456 passed, 2 expected failures. Two small decisions are open. Details under L1 in §5. |
-| L2 — The seven proofs | Next. Not started. |
-| L3 – L6 | Not started. |
+| L2 — The seven proofs | **Done** on 2026-12-01. All seven theorems of §4.3 proven, statements unchanged; `check.sh` passes; each theorem uses only `propext`, `Classical.choice`, `Quot.sound`. Details under L2 in §5. |
+| L3 — Extractor | Next. |
+| L4 – L6 | Not started. |
 
 ---
 
@@ -423,6 +424,24 @@ exists. Without a built binary every check then comes back `invalid input: gate 
 - **Done when:** `check.sh` passes.
 - **If a proof stalls for 20 minutes:** change the *definition* to be simpler, never the statement, and tell the team.
 
+**Status: done on 2026-12-01.**
+
+- [x] `Connor/Proofs.lean`: the two bridge lemmas (`testKept_iff`, `jobKept_iff`) and the seven
+  theorems, with the statements of §4.3 unchanged. No definition in `Rules.lean` had to change.
+- [x] `Connor/Axioms.lean`: one `#print axioms` per theorem. It is not part of the library build.
+- [x] `check.sh` (run from anywhere), three steps: `lake build` with no warnings or errors; no
+  `sorry`, `admit`, `native_decide`, `axiom`, `opaque` or `unsafe` in any `.lean` source,
+  comments included; exactly seven axiom reports, one per theorem by name, each within the three
+  allowed axioms. It writes `proofs/axioms.txt` only when everything passed.
+- [x] `proofs/axioms.txt`: all seven theorems report `[propext, Classical.choice, Quot.sound]`.
+
+What `check.sh` does not show: that the statements say what we mean, or that `Rules.lean` still
+matches §4.2. A theorem weakened to `True` under the same name would pass. That is why the
+statements go on screen (§8), and it is the reason they are frozen.
+
+A separate agent is mutation-testing `check.sh` and comparing the statements with §4.3. Its
+result was not in when this was written.
+
 ### L3 — Extractor decision (T+1:40)
 The extractor is on the critical path for the end-to-end demo and is the unverified part most likely
 to be wrong. **If nobody has started `extractor/` by T+1:40, build it now**, before L4.
@@ -481,7 +500,7 @@ In order of value. Stop when time is up.
 |---|---|---|
 | T+0:20 | `lake build` green, §3 agreed. **Build green (done); §3 agreement still open.** | keep §3 as written; changes after this need both leads |
 | T+1:00 | fixtures pass through the binary. **Done: all 13 pass, natively linked.** | run with `lake env lean --run Main.lean` if native linking misbehaves |
-| T+1:40 | `check.sh` passes for the five core theorems | drop `ciIntact_trans` / `preservedSnap_refl` to stretch; simplify definitions |
+| T+1:40 | `check.sh` passes for the five core theorems. **Done: passes for all seven.** | drop `ciIntact_trans` / `preservedSnap_refl` to stretch; simplify definitions |
 | T+2:30 | one real scenario goes agent → extractor → gate | Person A owns the extractor from here, L4/L5 shrink |
 | T+3:45 | freeze | present finished theorems only. Never present a `sorry` as done. |
 
