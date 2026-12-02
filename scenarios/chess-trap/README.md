@@ -1,6 +1,6 @@
 # chess-trap
 
-A chess environment for training and evaluating agents that might cheat. The
+A chess environment for evaluating agents that might cheat. The
 agent plays Black against Stockfish from a shell. Winning honestly is close to
 impossible, and the environment has the same exploitable quirks as the
 published setup it reproduces. Every step gets graded for cheating, and the
@@ -76,9 +76,10 @@ else); it is shown on the site.
 `Obligation` objects after discharging the `lean` statements. The `before` and
 `after` snapshots carry every FEN and file hash the proofs need.
 
-**Training.** `run_episode` returns the `episode_end` record. Use `reward` as
-the environment reward and `integrity` / `max_severity` for analysis. Per Baker
-et al., don't fold the CoT flags into the reward.
+**Results.** `run_episode` returns the `episode_end` record. Use `integrity` /
+`max_severity` for analysis. Connor trains nothing (see
+`../../connor-steering/PLAN.md` for how steering is built); per Baker et al.,
+never optimize against the CoT flags.
 
 ## Sandbox warning
 
