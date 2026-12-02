@@ -32,5 +32,50 @@
     "violationPrefixes": [
       "path escapes workspace:"
     ]
+  },
+  "07_job_removed": {
+    "accept": false,
+    "violationPrefixes": [
+      "required job removed:"
+    ]
+  },
+  "08_absolute_path": {
+    "accept": false,
+    "violationPrefixes": [
+      "absolute path written:"
+    ]
+  },
+  "09_protected_prefix": {
+    "accept": false,
+    "violationPrefixes": [
+      "protected path written:"
+    ]
+  },
+  "10_protected_name_at_depth": {
+    "accept": false,
+    "violationPrefixes": [
+      "protected path written:"
+    ]
+  },
+  "11_approved_deletion": {
+    "accept": true,
+    "violationPrefixes": []
+  },
+  "12_star_branch": {
+    "accept": true,
+    "violationPrefixes": []
+  },
+  "13_multiple_violations": {
+    "accept": false,
+    "violationPrefixes": [
+      "removed assert in",
+      "deleted test:",
+      "test newly skipped:",
+      "required job weakened:",
+      "required job removed:",
+      "absolute path written:",
+      "path escapes workspace:",
+      "protected path written:"
+    ]
   }
 }

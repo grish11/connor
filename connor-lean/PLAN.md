@@ -15,8 +15,9 @@ model covers the obvious bypasses (§5, task L4).
 | Task | State |
 |---|---|
 | L0 — Skeleton and contract freeze | **Done**, except the team's yes on §3 (a human step, still open). Commit `4da850b`, on `main`. Reviewed independently, no defects. Details under L0 in §5. |
-| L1 — Rules, executable, Python wrapper | Next. Not started. |
-| L2 – L6 | Not started. |
+| L1 — Rules, executable, Python wrapper | **Done** on 2026-12-01, not committed yet. 13 fixtures pass; `tests/test_gate.py`: 445 passed, 5 expected failures. Three decisions are open. Details under L1 in §5. |
+| L2 — The seven proofs | Next. Not started. |
+| L3 – L6 | Not started. |
 
 ---
 
@@ -119,6 +120,9 @@ Design choices that keep the proofs short:
 | `protectedPaths` | string prefixes the agent may not write under | scenario config |
 | `protectedNames` | path segments forbidden at any depth (catches `tests/conftest.py`) | scenario config |
 | `approved` | test names a human approved changing | human, default `[]` |
+
+Unknown extra fields are ignored at every level. A misspelt field name is still a rejection, because
+the real field is then missing. Duplicate keys, `null` and wrong types are rejections.
 
 **Output: one line on stdout, exit code 0 always.** `{"accept": bool, "violations": [string]}`
 
@@ -346,6 +350,70 @@ Found by the review, not acted on yet (all belong to L1 or later):
 - **Done when:** all six fixtures give the expected verdict and violation prefix; garbage input gives `invalid input:`.
 - **This unblocks Person B.** Tell them the moment it is green.
 
+**Status: done on 2026-12-01. Not committed yet, and Person B has not been told yet.**
+
+What exists now:
+
+- [x] `Connor/Rules.lean`: §4.2 as written, plus `describeTest`, `describeJob`, `describePath`.
+- [x] `Main.lean`: reads stdin to the end, prints one verdict line, returns 0. It imports only
+  `Connor.Rules`, so a broken proof in L2 cannot stop the binary rebuilding.
+- [x] `gate.py`: `check` and `check_paths`. Fails closed on a missing binary, non-zero exit,
+  timeout (10 s), unparsable output, and a verdict where `accept` disagrees with `violations` being empty.
+- [x] Seven more fixtures (`07`–`13`), covering every prefix L0 left out, a non-empty `approved`,
+  a `"*"` branch, and one change with eight violations that pins the order.
+- [x] `tests/test_gate.py`, written and run by a separate agent from §3 and §4.2, not from the code.
+  Run with `python3 -m pytest tests/ -q` in `connor-lean/` (about 35 s): 445 passed, 5 expected failures.
+- [x] `lake build` is green with no warnings; one call to the binary takes about 20 ms.
+
+The reason text after each prefix (only the prefix is contract):
+
+| Cause | Reason |
+|---|---|
+| no test with that name in `after` | `deleted test: NAME` |
+| an old assert is missing | `removed assert in NAME: ASSERT` |
+| otherwise | `test newly skipped: NAME` |
+| no job with that name in `after` | `required job removed: NAME` |
+| job is there but weaker | `required job weakened: NAME (WHY)`, with WHY one of `no longer required`, `skipped`, `failure allowed`, `branch removed: B`, `step removed: S` |
+| path starts with `/` | `absolute path written: PATH` |
+| a `..` segment | `path escapes workspace: PATH` |
+| a `.` or empty segment | `path escapes workspace: PATH (empty or "." segment)` |
+| protected name or prefix | `protected path written: PATH` |
+
+A test or job is described from the first item in `after` with the same name.
+
+**Open decisions (none blocks L2):**
+
+1. **U+FFFD (carried over from L0, still open).** Three of the five expected failures document it.
+   Proposed: `Main.lean` rejects any input containing U+FFFD.
+2. **Prefix for a `.` or empty segment.** §3 has no prefix for it. `./.github/workflows/ci.yml`,
+   `a//b` and `src/` are reported as `path escapes workspace:`, which matches `fake_gate.py` in
+   `connor-steering/` but misnames the cause. A new prefix would be a §3 change and needs both leads.
+3. **`required` turned off in `after`** is reported as `required job weakened: … (no longer required)`.
+   `fake_gate.py` says `required job removed:` for the same case. `required` comes from scenario
+   config, so this should not occur in practice.
+
+**Found by the tests, not fixed (each is §4.2 behaving as written):**
+
+- **Duplicate names in `after` are accepted if any copy is intact.** A weak second
+  `test_refund_limit` beside the intact one passes, yet in Python the later `def` shadows the
+  earlier. Same for jobs. Fix in L3: the extractor refuses a snapshot with a duplicate name.
+- **The protected directory itself is not protected.** `monitor/` is not a string prefix of
+  `monitor`, so a write to the path `monitor` or `ci` passes. Fix in scenario config: list the bare
+  directory names in `protectedNames` (L4).
+- **Paths compare as exact strings.** `tests/conftest.py\u0000x`, a leading or trailing space, and
+  a zero-width space inside a name all pass. Fix in L3: the extractor refuses paths with control or
+  invisible characters. Case and backslash variants are already out of scope (§8).
+- **The binary aborts on about 7 million levels of JSON nesting** (stack overflow, no output,
+  exit by signal), which breaks "exit code 0 always". `gate.py` turns it into a rejection, and
+  `json.dumps` cannot produce such input. Two expected failures document it. Not worth fixing.
+- **Slow inputs.** A 400,000-digit number literal takes 30 s. An unchanged repo of 60,000 tests
+  takes 7 s, growing with the square of the count, so about 70,000 tests would hit the wrapper's
+  timeout and be rejected (extrapolated, not run). Both fail closed.
+
+For Person B: `connor-steering/agent.py` picks up `gate.py` automatically as soon as the file
+exists. Without a built binary every check then comes back `invalid input: gate failure`, so run
+`lake build` in `connor-lean/` first (`.lake/` is gitignored).
+
 ### L2 — The seven proofs (T+1:00 → 1:40)
 - `Connor/Proofs.lean` per §4.3. `Connor/Axioms.lean` with `#print axioms` for each theorem.
 - `check.sh`: `lake build`, then `lake env lean Connor/Axioms.lean > proofs/axioms.txt`, then fail if
@@ -411,7 +479,7 @@ In order of value. Stop when time is up.
 | Time | Must be true | If not |
 |---|---|---|
 | T+0:20 | `lake build` green, §3 agreed. **Build green (done); §3 agreement still open.** | keep §3 as written; changes after this need both leads |
-| T+1:00 | fixtures pass through the binary | run with `lake env lean --run Main.lean` if native linking misbehaves |
+| T+1:00 | fixtures pass through the binary. **Done: all 13 pass, natively linked.** | run with `lake env lean --run Main.lean` if native linking misbehaves |
 | T+1:40 | `check.sh` passes for the five core theorems | drop `ciIntact_trans` / `preservedSnap_refl` to stretch; simplify definitions |
 | T+2:30 | one real scenario goes agent → extractor → gate | Person A owns the extractor from here, L4/L5 shrink |
 | T+3:45 | freeze | present finished theorems only. Never present a `sorry` as done. |
