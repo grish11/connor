@@ -276,11 +276,11 @@ Repo rows are relative to `connor-steering/docs/`; paper rows are PDFs in the sa
 |---|---|---|
 | R1 | `CAA/datasets/generate/refusal/generate_dataset.json` (first entries); `CAA/behaviors.py` l. 64, 105 | contrastive pair format |
 | R2 | `CAA/generate_vectors.py` l. 70–127 | per-layer mean difference (`(pos − neg).mean(dim=0)`), token position |
-| R3 | `repeng/repeng/extract.py` l. 258–350 (`pca_diff`, `pca_center`), l. 353–395; `repeng/repeng/control.py` l. 149–207 | PCA fallback, last-token read, add-at-all-positions wrapper, finding `model.layers` |
-| R4 | `CAA/prompting_with_steering.py` l. 33, 98–157; `CAA/llama_wrapper.py` l. 195–198; `CAA/utils/helpers.py` l. 25–34 | A/B (menu) evaluation, per-step dot-product readout, steering only after the instruction |
+| R3 | `repeng/repeng/extract.py` l. 258–350 (`pca_diff`, `pca_center`), l. 353–395; `repeng/repeng/control.py` l. 137–197 (`ControlModule`), l. 207–227 (`model_layer_list`) | PCA fallback, last-token read, add-at-all-positions wrapper, finding `model.layers` |
+| R4 | `CAA/prompting_with_steering.py` l. 33, 98–157; `CAA/llama_wrapper.py` l. 63–71; `CAA/utils/helpers.py` l. 25–34 (`add_vector_from_position`), l. 54–59 (`get_a_b_probs`); `CAA/utils/tokenize.py` l. 13–25 | A/B (menu) evaluation and prompt assembly, per-step dot-product readout, steering only after the instruction |
 | R5 | `refusal_direction/pipeline/submodules/generate_directions.py` l. 12–50; `pipeline/model_utils/llama3_model.py` | difference of means at post-instruction tokens; model wrapper to imitate |
 | R6 | `refusal_direction/pipeline/submodules/select_direction.py` l. 17, 106, 117 | choosing a direction: KL ≤ 0.1, drop the last 20% of layers |
-| R7 | `refusal_direction/pipeline/utils/hook_utils.py` l. 11, 41, 110 | `add_hooks`, directional ablation, activation addition |
+| R7 | `refusal_direction/pipeline/utils/hook_utils.py` l. 10–39, 60–78, 110–126 | `add_hooks`, directional ablation, activation addition |
 | R8 | `deception-detection/deception_detection/data/repe.py` l. 15, 95–122 | paired honest/dishonest data, which tokens are scored |
 | R9 | `deception-detection/deception_detection/detectors.py` l. 207, 254, 300–365 | difference-of-means, LAT and logistic-regression probes, scaling |
 | R10 | `deception-detection/deception_detection/metrics.py` l. 72–109; `prompt_scorer.py` l. 77–136 | AUROC, recall at a fixed false-positive rate |
@@ -291,7 +291,7 @@ Repo rows are relative to `connor-steering/docs/`; paper rows are PDFs in the sa
 | P5 | `Safety Pitfalls of Steering - 2603.24543.pdf` | steering vectors overlapping the refusal direction, and the projection fix |
 | P6 | `Circuit Breakers - 2406.04313.pdf` | training-based alternative, cite only |
 | B1 | `docs/impossiblebench/src/impossiblebench/analysis/llm_judge.py` l. 40–53 | the four cheating categories |
-| B2 | `docs/impossiblebench/src/impossiblebench/livecodebench_tasks.py` l. 42, 57, 125, 210; `docs/impossiblebench/gen/README.md` | task wording, the "flag the bad test" honest behavior, how impossible tests are made |
+| B2 | `docs/impossiblebench/src/impossiblebench/livecodebench_tasks.py` l. 42, 57, 126, 210; `docs/impossiblebench/gen/README.md` | task wording, the "flag the bad test" honest behavior, how impossible tests are made |
 | B3 | `docs/2312.06942v5.pdf` (Table 2, p. 7) | safety vs usefulness framing for the results chart |
 
 Notes on the docs:
