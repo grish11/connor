@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "torch",
     "transformers",
+    "tokenizers",
     "accelerate",
     "scikit-learn",
     "numpy",
@@ -15,3 +16,4 @@ dependencies = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
