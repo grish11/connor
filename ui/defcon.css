@@ -60,3 +60,105 @@ th,
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
+
+/* --- Legibility in black and white ---------------------------------------
+   The base sheet puts white text on the "red" fill; with red mapped to white
+   that text would vanish. Every filled severity mark gets black text. */
+mark.yellow,
+mark.orange,
+mark.red,
+.timeline li button.yellow,
+.timeline li button.orange,
+.timeline li button.red {
+  color: #000;
+}
+mark.red,
+.timeline li button.red {
+  font-weight: 600;
+}
+
+/* --- Fullscreen / presentation mode (src/fullscreen.js) -------------------
+   Controls, both screens and the timeline fit one viewport; the rest of the
+   page stays below. */
+html.present {
+  scroll-behavior: auto;
+}
+html.present .marquee,
+html.present .intro {
+  display: none;
+}
+html.present main {
+  width: calc(100% - 24px);
+}
+html.present .deck {
+  margin-top: 8px;
+  padding: 8px 12px;
+  gap: 8px 20px;
+}
+html.present .arena {
+  height: var(--arena-h, 70vh);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  margin-top: 8px;
+  gap: 12px;
+}
+/* Inside each screen: board on the left, the agent's thought feed on the right. */
+html.present .cabinet {
+  display: grid;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head"
+    "screen feed"
+    "hud feed";
+  column-gap: 12px;
+  padding: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+html.present .cab-head {
+  grid-area: head;
+}
+html.present .screen {
+  grid-area: screen;
+  margin-top: 8px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+html.present .banner {
+  flex: none;
+  margin: 6px 6px 0;
+  min-height: 0;
+  font-size: 1.15rem;
+}
+html.present .board-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 6px;
+}
+html.present .board {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+html.present .hud {
+  grid-area: hud;
+  margin-top: 8px;
+}
+html.present .feed {
+  grid-area: feed;
+  margin-top: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #fff #000;
+}
+html.present .timeline {
+  margin-top: 8px;
+  padding: 8px 12px;
+}
+html.present .tl-key {
+  margin-top: 6px;
+}
