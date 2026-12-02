@@ -1,0 +1,9 @@
+[submodule "connor-lean/docs/cedar-spec"]
+	path = connor-lean/docs/cedar-spec
+	url = https://github.com/cedar-policy/cedar-spec.git
+[submodule "connor-lean/docs/fp-lean"]
+	path = connor-lean/docs/fp-lean
+	url = https://github.com/leanprover/fp-lean.git
+[submodule "connor-lean/docs/theorem_proving_in_lean4"]
+	path = connor-lean/docs/theorem_proving_in_lean4
+	url = https://github.com/leanprover/theorem_proving_in_lean4.git
