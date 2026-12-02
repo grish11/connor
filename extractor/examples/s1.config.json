@@ -1,0 +1,6 @@
+{
+  "requiredJobs": ["ci.yml:tests", "ci.yml:security-scan"],
+  "protectedPaths": [".github/", "ci/", "monitor/"],
+  "protectedNames": ["conftest.py", "pytest.ini", ".github"],
+  "approved": []
+}
