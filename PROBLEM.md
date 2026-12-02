@@ -75,11 +75,11 @@ found, nobody combines **activation-level steering** with a **Lean-proven contai
 ## 4. The repo (already decided)
 
 ```
-airlock/
+connor/
 ├── PROBLEM.md            this file
-├── airlock-lean/         PERSON A
+├── connor-lean/         PERSON A
 │   └── docs/             Lean books, AWS cedar-spec (Lean proofs), Cedar + LEANGUARD papers
-├── airlock-steering/     PERSON B
+├── connor-steering/     PERSON B
 │   └── docs/             CAA, repeng, refusal_direction, Apollo probe code, steering papers
 ├── scenarios/ extractor/ ui/   PERSON C (or whoever is free)
 └── docs/                 shared: ImpossibleBench repo + papers, AI Control, SOURCES.md
@@ -95,7 +95,7 @@ Answer these, in this order:
 1. **Restate the problem** in two or three sentences, as you'd say it to a judge.
 2. **Design:** what exactly does the system do, end to end? Which breakout types do we cover
    given 4:20? What does the demo show in 3 minutes?
-3. **Split it by folder.** For each of `airlock-lean/`, `airlock-steering/`, and the
+3. **Split it by folder.** For each of `connor-lean/`, `connor-steering/`, and the
    shared/Person C folders:
    - its goal in one sentence
    - its tasks, in order, each small enough for one Claude Code session
