@@ -7,3 +7,6 @@
 [submodule "connor-lean/docs/theorem_proving_in_lean4"]
 	path = connor-lean/docs/theorem_proving_in_lean4
 	url = https://github.com/leanprover/theorem_proving_in_lean4.git
+[submodule "docs/impossiblebench"]
+	path = docs/impossiblebench
+	url = https://github.com/safety-research/impossiblebench.git
