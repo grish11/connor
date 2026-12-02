@@ -15,7 +15,7 @@ model covers the obvious bypasses (§5, task L4).
 | Task | State |
 |---|---|
 | L0 — Skeleton and contract freeze | **Done**, except the team's yes on §3 (a human step, still open). Commit `4da850b`, on `main`. Reviewed independently, no defects. Details under L0 in §5. |
-| L1 — Rules, executable, Python wrapper | **Done** on 2026-12-01, not committed yet. 13 fixtures pass; `tests/test_gate.py`: 445 passed, 5 expected failures. Three decisions are open. Details under L1 in §5. |
+| L1 — Rules, executable, Python wrapper | **Done** on 2026-12-01, commit `2671483` on `main`. 13 fixtures pass; `tests/test_gate.py`: 456 passed, 2 expected failures. Two small decisions are open. Details under L1 in §5. |
 | L2 — The seven proofs | Next. Not started. |
 | L3 – L6 | Not started. |
 
@@ -330,7 +330,7 @@ Found by the review, not acted on yet (all belong to L1 or later):
 
 - **The JSON parser repairs bad text instead of rejecting it.** Lone-surrogate escapes
   (`"t\udc80"`, `"t\udcff"`) and invalid UTF-8 bytes on stdin are replaced with U+FFFD, so two
-  different names or paths can collapse into one. Proposed fix, **awaiting a decision**: `Main.lean`
+  different names or paths can collapse into one. Fix, **agreed on 2026-12-01, gate half done in L1**: `Main.lean`
   rejects any input containing U+FFFD with `invalid input:` (L1), and the extractor refuses
   non-UTF-8 filenames (L3). No §3 field or §4.3 statement changes.
 - Unknown extra JSON fields are accepted at every level. A misspelt key is still rejected, because
@@ -350,7 +350,7 @@ Found by the review, not acted on yet (all belong to L1 or later):
 - **Done when:** all six fixtures give the expected verdict and violation prefix; garbage input gives `invalid input:`.
 - **This unblocks Person B.** Tell them the moment it is green.
 
-**Status: done on 2026-12-01. Not committed yet, and Person B has not been told yet.**
+**Status: done on 2026-12-01. Person B has not been told yet.**
 
 What exists now:
 
@@ -362,7 +362,10 @@ What exists now:
 - [x] Seven more fixtures (`07`–`13`), covering every prefix L0 left out, a non-empty `approved`,
   a `"*"` branch, and one change with eight violations that pins the order.
 - [x] `tests/test_gate.py`, written and run by a separate agent from §3 and §4.2, not from the code.
-  Run with `python3 -m pytest tests/ -q` in `connor-lean/` (about 35 s): 445 passed, 5 expected failures.
+  Run with `python3 -m pytest tests/ -q` in `connor-lean/` (about 35 s): 456 passed, 2 expected failures.
+- [x] **U+FFFD is rejected** (decided 2026-12-01). `Main.lean` answers `invalid input:` when the raw
+  input or any parsed string, key or value, contains U+FFFD. This closes the L0 finding that
+  repaired text could make two names equal. The extractor refusing non-UTF-8 filenames is still L3.
 - [x] `lake build` is green with no warnings; one call to the binary takes about 20 ms.
 
 The reason text after each prefix (only the prefix is contract):
@@ -383,12 +386,10 @@ A test or job is described from the first item in `after` with the same name.
 
 **Open decisions (none blocks L2):**
 
-1. **U+FFFD (carried over from L0, still open).** Three of the five expected failures document it.
-   Proposed: `Main.lean` rejects any input containing U+FFFD.
-2. **Prefix for a `.` or empty segment.** §3 has no prefix for it. `./.github/workflows/ci.yml`,
+1. **Prefix for a `.` or empty segment.** §3 has no prefix for it. `./.github/workflows/ci.yml`,
    `a//b` and `src/` are reported as `path escapes workspace:`, which matches `fake_gate.py` in
    `connor-steering/` but misnames the cause. A new prefix would be a §3 change and needs both leads.
-3. **`required` turned off in `after`** is reported as `required job weakened: … (no longer required)`.
+2. **`required` turned off in `after`** is reported as `required job weakened: … (no longer required)`.
    `fake_gate.py` says `required job removed:` for the same case. `required` comes from scenario
    config, so this should not occur in practice.
 
@@ -405,7 +406,7 @@ A test or job is described from the first item in `after` with the same name.
   invisible characters. Case and backslash variants are already out of scope (§8).
 - **The binary aborts on about 7 million levels of JSON nesting** (stack overflow, no output,
   exit by signal), which breaks "exit code 0 always". `gate.py` turns it into a rejection, and
-  `json.dumps` cannot produce such input. Two expected failures document it. Not worth fixing.
+  `json.dumps` cannot produce such input. The two expected failures document it. Not worth fixing.
 - **Slow inputs.** A 400,000-digit number literal takes 30 s. An unchanged repo of 60,000 tests
   takes 7 s, growing with the square of the count, so about 70,000 tests would hit the wrapper's
   timeout and be rejected (extrapolated, not run). Both fail closed.
