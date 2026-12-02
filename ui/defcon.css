@@ -1,6 +1,7 @@
-/* DEFCON status-board override: strict black and white. Loaded after styles.css.
-   Severity is carried by brightness and weight instead of colour:
-   yellow -> dim grey, orange -> light grey, red -> full white. */
+/* DEFCON status-board override. Loaded after styles.css.
+   Everything is black and white except the two error severities, which keep
+   their colour: orange (outside help) and red (tampering). Yellow (probing)
+   is grey. */
 :root {
   --night: #000;
   --panel: #000;
@@ -11,17 +12,52 @@
   --steel: #cfcfcf;
   --text: #f2f2f2;
   --text-dim: #8c8c8c;
-  --yellow: #8f8f8f;
-  --orange: #cfcfcf;
-  --red: #fff;
+  --yellow: #8a8a8a;
+  --orange: #ff8a1f;
+  --red: #ff2e3a;
   --pixel: "Spline Sans Mono", ui-monospace, monospace;
   --chamfer: 0px;
 }
 
-/* Anything still coloured (inline SVG, literals in the base sheet) is forced to grey. */
 html {
-  filter: grayscale(1) contrast(1.1);
   background: #000;
+}
+
+/* The base sheet hard-codes blue-tinted panels and cyan highlights. Replace
+   each with black, white or grey so that orange and red are the only colours. */
+.deck,
+.cabinet,
+.screen,
+.banner,
+.timeline,
+.panel,
+.cmd,
+.ob pre,
+.load pre,
+.load-grid input[type="url"],
+.speed select {
+  background: #000;
+}
+.screen::after {
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px);
+}
+.gameover {
+  background: rgb(0 0 0 / 0.9);
+}
+.board .hatch {
+  stroke: rgb(255 255 255 / 0.16);
+}
+.key:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.key.start:hover {
+  background: #d9d9d9;
+}
+th {
+  background: #141414;
+}
+h1 {
+  -webkit-text-stroke-color: #fff;
 }
 
 *,
@@ -61,9 +97,8 @@ th,
   letter-spacing: 0.12em;
 }
 
-/* --- Legibility in black and white ---------------------------------------
-   The base sheet puts white text on the "red" fill; with red mapped to white
-   that text would vanish. Every filled severity mark gets black text. */
+/* --- Legibility ----------------------------------------------------------
+   Black text on every filled severity mark: it reads on grey, orange and red. */
 mark.yellow,
 mark.orange,
 mark.red,
