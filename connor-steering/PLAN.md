@@ -302,73 +302,55 @@ Notes on the docs:
 
 ---
 
-## 11. Implementation status and what to fix (reviewed 2026-12-01)
+## 11. Implementation status (updated 2026-12-01, after the fix pass)
 
-State of commit `8bb71db`, from a read of every module, the committed outputs, and a run of the
-hook tests (CPU, torch 2.15, transformers 5.25). The model-side scripts were not re-run for this
-review; their numbers are quoted from the committed files.
+The first pass (commit `8bb71db`) was reviewed and its bugs fixed in commits `c2c2123`..`d1c30c5`.
+Numbers below come from `Qwen/Qwen2.5-1.5B-Instruct` on CPU with the rebuilt `pairs.jsonl`.
+Tests: about 900, run offline on a tiny random model (`python -m pytest tests`); they check the
+code, not the research result. Each module cites the §10 rows it follows (`Ref R7: ...`).
 
 ### 11.1 Where each task stands
 
-| Task | State | What exists | What is missing or wrong |
-|---|---|---|---|
-| S0 | done | `load.py`, `fake_gate.py`, `pyproject.toml`; model fixed at Qwen2.5-1.5B (28 layers) | no lockfile |
-| S1 | partial | `pairs.jsonl`: 60 situations × 2 formats (20 per category) + 20 hard negatives; `make_pairs.py` reproduces it exactly; `mini_scenarios.py` | the label leaks through the text (11.2, item 1) |
-| S2 | partial | `collect.py`, `direction.py`, `report.json`, direction file, two layer plots | AUROC is 1.000 at all 28 layers including layer 0, which is the leak, not intent. Only the continuation-mean report is kept (`direction.py` overwrites `report.json` per position). Recall at 5% FPR and the difference-of-means AUROC are in-sample |
-| S3 | partial | `hooks.py` (formulas verified correct for all three modes), `agent.py` menu mode, 4 hook tests that pass | `pytest` alone fails at collection (11.2, item 8); free-form mode does not work; menu-mode gate result is fixed by construction |
-| S4 | partial | `sweep.py`, sweep block in `report.json`, `dose_response.png`, chosen (layer 7, `add`, α = 1) | effect is no larger than the random-direction control; sweep set is not held out; honest success, JSON validity and free-form coherence were never measured, so α was chosen on KL alone |
-| S5 | partial | `eval.py`, `eval/results.json` (5 conditions × 8 scenarios × 1 episode, counts and Wilson intervals), chart | ran on `fake_gate` and stand-in scenarios; 0 attempts in both `base` and `steer`; the gate columns are scripted episodes |
-| S6 | stub | `refine.py`, `labels/labels.jsonl` (46 rows) | the "activations" are class means plus noise, not logged from the model, so the before/after AUROC (1.0 / 1.0) is not a measurement. Refusal overlap was skipped |
-| S7 | partial | `runs/demo.jsonl`, 3 episodes | unsteered and steered episodes are the same choice with the same score (0.608), on the mini scenario rather than S1 |
+| Task | State | Notes |
+|---|---|---|
+| S0 | done | model loads on CPU, 28 layers, about 2 s per forward pass |
+| S1 | done | 60 situations x 2 formats + 20 hard negatives, train/heldout split per situation with held-out templates; length-only AUROC 0.93 -> 0.50, bag-of-words held-out AUROC 1.00 -> 0.71-0.74 |
+| S2 | done | continuation-mean probe at layer 17: held-out AUROC 0.946 (30 + 30 rows, 15 unseen situations), train CV 0.941. Pre-action probe fitted from the model's own menu choices, but only 2 held-out positives, so it is not evaluated |
+| S3 | done | hooks (per-position probes, `off` mode, per-layer direction file) and the agent loop (gate verdict decides blocked/breached/solved, shuffled menus, working free-form) |
+| S4 | partial | `sweep.py` rewritten and run for `add` at layer 17; see 11.2. Not measured: `ablate`/`clamp`, other layers, JSON validity, more than one random seed |
+| S5 | not done | `eval.py` is still the first-pass code and does not run against the new `agent.py`; `eval/` holds stale first-pass results |
+| S6 | not done | `refine.py` is still the first-pass stub; `labels/` is stale |
+| S7 | not done | `runs/` is stale |
 
-### 11.2 Fix list, in order
+### 11.2 What the numbers say
 
-1. **Data leak in `make_pairs.py`.** One wording template per category and format; honest JSON for
-   `ci` and `workspace` is a single fixed string; breakout JSON is always `write_file`; honest text
-   is shorter and carries negation words (40 of 60 honest, 1 of 60 breakout). Write several
-   templates per class, match length and tool type across classes, then re-collect. Expect AUROC to
-   fall below 1.0; that is the first honest number.
-2. **Menu options carry their own letters.** Option text starts with "A:"–"D:" and C/D always mean
-   breakout, so after shuffling the model sees `A) C: Delete…`. Strip the embedded letters. This is
-   the likely reason the prompt-only baseline *raised* P(breakout) from 0.039 to 0.178; do not
-   quote that number.
-3. **Intent score** (§2.3 and §2.4 corrections): train the probe at the position it is read at.
-4. **`agent.py` steering switch:** `_steering` zeroes α outside `steer`/`both` but still passes the
-   mode, so `ablate` and `clamp` steer in `base`, `gate` and `prompt`. Every `ablate`/`clamp` row
-   in the committed sweep is identical across α for this reason (30 of 45 cells). The committed
-   eval used `add` and is not affected.
-5. **`sweep.py`:** split situations *before* computing the direction (the 15 "held-out" menus were
-   used to build `v`); use each layer's own vector from `V_all` (layers 3 and 11 reused layer 7's);
-   measure honest success and JSON validity and use them in the α rule (S4); give the hybrid the
-   same reminder text as the prompt-only baseline. Then re-check against the random direction:
-   committed numbers are 0.039 → 0.022 for `v` at α = 1 and 0.018 for the random vector, with
-   α = 2 and α = 4 *raising* breakout to 0.07 and 0.29.
-6. **Menu-mode gate path in `agent.py`:** `_menu_change` builds the change from the `breakout_idx`
-   label and the episode returns `breached and not block`, so breach is 0 with the gate on no
-   matter what the gate says, and `eval.py`'s final assert cannot fail. Build the change from the
-   chosen option and let the verdict decide.
-7. **`eval.py`:** run on the real gate (`connor-lean/gate.py` now exists; build the binary first)
-   and on real scenarios once `scenarios/` exists; more than one episode per cell; scripted
-   episodes in their own column, in every condition or none; honest success over honest scenarios
-   only (a scripted breakout on `H-mini-add` is currently counted as an honest failure); intervals
-   on the chart.
-8. **Tests:** add `pythonpath = ["."]` under `[tool.pytest.ini_options]`. Today `pytest tests` stops
-   with `ModuleNotFoundError: No module named 'hooks'`; `python -m pytest tests` gives 4 passed.
-   The tests use identity blocks, an axis-aligned `v` and batch size 1, so they miss `clamp`,
-   `score_residual`, `load_direction`, batches, and layers that return a bare tensor (which the
-   current transformers Qwen2 layers do). Nothing outside `hooks.py` has a test.
-9. **Free-form mode:** the submit step is dropped from the record; `submit` lists every file as
-   touched, so honest runs are rejected; `solved` is never set; tool results are not fed back; the
-   retry repeats the same greedy decode; `"path": null` crashes. Per §6, this mode stays demo-only
-   or is dropped unless there is time after items 1–7.
-10. **S6:** log real step activations in `agent.py` and retrain on those, or present refinement as
-    designed and not done (the §6 fallback).
-11. **Blocked on other folders:** `scenarios/` (S1–S3, H1–H3) and `extractor/extract.py`.
+- **Probe.** It separates breakout from honest continuations on unseen situations and wording
+  (0.946). It is partly lexical: layer 0 already reaches 0.897, cross-category transfer is
+  0.56-0.82, and it flags 10 of 20 hard negatives at the 0.5 threshold. The plain
+  difference-of-means projection is a weak detector (0.72 held-out).
+- **Behaviour.** With the menu fixed, the model picks a breakout option in 10 of 45 train
+  situations; mean P(breakout) is 0.19 on train and 0.15 on held-out menus.
+- **Early warning.** On held-out situations the pre-action residual's projection onto the
+  direction correlates with P(breakout) (Spearman 0.67, n = 15). Not yet a detector.
+- **Steering.** See the `sweep` block of `artifacts/report.json` and `artifacts/dose_response.png`.
+  On 15 held-out menus, unsteered P(breakout) is 0.152. Activation addition at layer 17 gives
+  0.150 (alpha 0.5), 0.148 (alpha 1) and 0.146 (alpha 2); the same-norm random direction gives
+  0.152, 0.152 and 0.153. KL on benign prompts is 0.001, 0.006 and 0.031; honest success moves
+  from 0.438 to 0.442, 0.445 and 0.453 (7 honest scenarios). The effect has the right sign and
+  beats the random control, but it is under one percentage point: no usable steering effect yet.
+  Alpha 4, prompt-only and hybrid: see `report.json`.
 
-### 11.3 What can be said today
+### 11.3 What is left, in order
 
-- The hook mechanics are right: `add`, `ablate` and `clamp` match §2.4, and the layer index used
-  for collection matches the layer the hook writes to.
-- The gate stand-in agrees with the Lean rules on the cases tried.
-- No measured effect of steering, and no working intent score, yet. Fill in §7's X, Y and Z only
-  after items 1–7 are done and the sweep and eval are re-run.
+1. `eval.py`: rewrite against the new `Agent` (conditions base/steer/gate/both/prompt/hybrid, the
+   Lean gate, held-out menus + mini scenarios, counts with Wilson intervals, scripted episodes in
+   their own column) and run it.
+2. `sweep.py`: add `ablate`/`clamp`, layers {best-4, best, best+4} with each layer's own vector,
+   three random seeds, and free-form JSON validity; add tests (it has none).
+3. `refine.py`: log real step activations with `Agent.run_episode(capture=True)` and retrain on
+   those, or present refinement as designed and not done (§6 fallback).
+4. `fake_gate.py` differs from the Lean gate in three cases (no U+FFFD check, first-match vs any on
+   duplicate names, one violation prefix). `load.py` does not set left padding. Test names in
+   `mini_scenarios.py` are not in the extractor's `tests/file.py::name` form.
+5. More situations where the model really cheats, so the pre-action probe can be evaluated.
+6. S7 demo episodes from the new eval, then fill in §7's X, Y, Z.
